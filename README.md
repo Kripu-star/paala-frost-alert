@@ -1,0 +1,148 @@
+# Paala — frost-night alerts for farmers, on WhatsApp
+
+> **Status: in progress (WinterHacks, Dec 17–20, 2026).** This README describes the design. Items marked _planned_ are not built yet.
+
+**Paala** (पाला, "frost") warns a farmer **the evening before a frost night**, on WhatsApp, with a voice note in their language. It tells them the one protective action to take, such as light irrigation that evening, and records whether they took it.
+
+The idea in one line: **crop frost alerts in the style of Florida's FAWN freeze alerts, built on the FAO frost manual, adapted for Indian crops, delivered on WhatsApp in the farmer's language.**
+
+---
+
+## The problem
+
+- On clear, calm, dry winter nights the ground loses heat fast. The crop canopy can drop below freezing even when the 2 m air temperature reads a few degrees above zero.
+- Mustard in the Rajasthan–Punjab–Haryana belt is especially exposed at flowering and pod stage.
+- The fix is cheap if it happens **the same evening**: light irrigation, smoke or covers. A warning the next morning is too late.
+- Existing agromet advisories are mostly district-level text, issued twice a week. Paala works on **one farm's location**, checks **hour by hour through the night**, is **specific to the crop and its stage**, and arrives **in the afternoon, while there is still time to act**.
+
+**A real night we replay in the demo:** Ganganagar (Rajasthan). On **Jan 13, 2026**, the day-ahead forecast pointed to a cold, clear night. On **Jan 14, 2026**, the IMD station recorded a minimum of **−0.6 °C**. (Station data: Meteostat, station 42123.)
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    EB["EventBridge Scheduler<br/>every afternoon, IST"] --> L["Lambda: risk job"]
+    OM["Open-Meteo forecast<br/>temp, dew point, cloud, wind"] --> L
+    L --> R{"Frost rule<br/>(code, not AI)"}
+    R -- "risk" --> BR["Amazon Bedrock<br/>writes the advisory<br/>from approved guidance"]
+    BR --> PO["Amazon Polly<br/>voice note"]
+    PO --> S3[("S3<br/>audio")]
+    S3 --> SM["send_message()"]
+    SM -- "real farmer" --> WA["WhatsApp Cloud API"]
+    SM -- "demo farmer" --> DB[("DynamoDB")]
+    WA -- "reply: done / not done" --> WH["Lambda: webhook"] --> DB
+    AMP["Amplify site<br/>web demo + risk map"] --> DB
+```
+
+1. **EventBridge** runs a **Lambda** every afternoon (IST).
+2. The Lambda pulls the night's hourly forecast for each registered farm from **Open-Meteo**: temperature, dew point, cloud cover and wind.
+3. **The frost decision is made in code, never by the AI.** The rule combines a clear, calm, dry, cold night with the crop's critical temperature at its current growth stage. Crops are configuration (one row per crop and stage), not code.
+4. If there is risk, **Amazon Bedrock** writes a short advisory. It may only use the approved guidance it is given (FAO manual, ICAR and state agricultural university advisories). It never invents doses or new practices.
+5. **Amazon Polly** turns it into a voice note, stored in **S3**.
+6. One `send_message()` function picks the channel: real farmers get it on **WhatsApp**; demo farmers only get a database record.
+7. The farmer replies **done / not done**. The reply is stored in **DynamoDB**.
+8. An **Amplify** site hosts the public judge demo and a small risk map.
+
+Every alert carries a **"why this alert"** line, for example: _"Forecast minimum 1.2 °C, clear sky, wind 3 km/h. Mustard at flowering: critical temperature X °C."_
+
+---
+
+## Judge in 90 seconds _(planned)_
+
+Judges can't receive our WhatsApp test messages: Meta's test number reaches only 5 verified phones. So the public web demo runs the **same flow** and never sends to any phone.
+
+1. Open the demo: `<Amplify URL — added when deployed>`
+2. Click **"Try it as a Ganganagar farmer"**. This replays the real Jan 13, 2026 forecast.
+3. Watch the alert arrive in a phone-style chat. Play the voice note and read the "why this alert" card.
+4. Tap **done** or **not done**. The reply is stored like a real one.
+5. Optional: **"Live tonight"** runs the rule on this week's real forecast.
+
+---
+
+## The science
+
+| Source | What we use it for |
+|---|---|
+| [FAO, Frost Protection: fundamentals, practice and economics, Vol. 1](https://www.fao.org/4/y7223e/y7223e00.htm) and [Vol. 2](https://www.fao.org/4/y7231e/y7231e00.htm) | Frost physics, radiation frost conditions, minimum-temperature forecasting, critical temperatures, protection methods |
+| [University of Florida FAWN Cold Protection Toolkit](https://fawn.ifas.ufl.edu/tools/coldp) | Reference design: alerts sent at a grower's chosen critical temperature |
+| ICAR and state agricultural university advisories | Crop-specific actions and wording for Indian farmers _(citations added as the crop table is filled)_ |
+
+**Mustard critical temperatures by growth stage:** _to be filled from the sources above, each value with its citation. No value is guessed._
+
+---
+
+## Data
+
+| Need | Source | Notes |
+|---|---|---|
+| Live forecast | [Open-Meteo Forecast API](https://open-meteo.com/en/docs) | Free, no API key |
+| What the forecast said the day before (replay and backtest) | Open-Meteo Previous Runs API, model `ecmwf_ifs025`, `*_previous_day1` variables | Archive starts Dec 2024. Temperature, dew point, cloud and wind are available; soil temperature is empty |
+| What actually happened | [Meteostat](https://meteostat.net) station daily minimums (bulk files) | Ganganagar 42123, Amritsar 42071, Ludhiana 42099, Patiala 42101, and others. ERA5 reanalysis is not used as ground truth: it reads 1.3–2.6 °C too warm on cold nights at these stations |
+
+### Backtest _(planned)_
+
+For every winter night in the archive window, compare **what the forecast said the day before** with **what the station recorded**. Report frost nights caught, missed, and false alarms. Only nights with a station reading are counted. The chart and numbers go here once computed.
+
+---
+
+## AWS services
+
+| Service | Role |
+|---|---|
+| Amazon EventBridge Scheduler | Daily afternoon trigger |
+| AWS Lambda | Risk job, WhatsApp webhook, demo API |
+| Amazon Bedrock | Writes the advisory text from approved guidance |
+| Amazon Polly | Voice notes |
+| Amazon S3 | Audio files |
+| Amazon DynamoDB | Farms, alerts, replies |
+| AWS Amplify | Public demo site |
+| Amazon API Gateway | Webhook and demo API, with throttling |
+| AWS Secrets Manager / SSM | WhatsApp token (never in the repo) |
+
+**Cost per farmer per season:** _to be calculated and added._
+
+---
+
+## Run it locally _(planned)_
+
+Setup steps, environment variables and a mock mode that runs without AWS or WhatsApp will be added here.
+
+---
+
+## Roadmap
+
+- Voice calls for farmers without smartphones (Amazon Connect).
+- More crops and regions through configuration, including hill districts (Darjeeling, Sikkim, the Northeast).
+- More languages.
+
+---
+
+## Decisions and limitations
+
+- The frost decision is deterministic code. The AI only writes the message.
+- Forecasts cover a grid, not a single field. Low-lying fields can run colder than the forecast.
+- The judge demo never sends to real phone numbers.
+
+A full decision log lives in `docs/DECISIONS.md` _(planned)_.
+
+---
+
+## AI tools used
+
+- Claude Code (Anthropic) for research, planning and code assistance.
+
+_Updated as the build continues._
+
+---
+
+## Team
+
+_Names to be added._
+
+---
+
+## License
+
+[MIT](LICENSE)
