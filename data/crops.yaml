@@ -1,0 +1,90 @@
+# Crop configuration for the frost rule.
+#
+# One entry per crop. Each growth stage has a critical damage temperature
+# range (tc_warm, tc_cold) in °C: the range over which frost damage to that
+# stage begins, as published. The rule uses tc_warm, the warmer and more
+# cautious end.
+#
+# Rule parameters in `rule:` are design choices, not published values.
+# They are tuned with the backtest (scripts/) and recorded in docs/DECISIONS.md.
+#
+# Every number below either cites a source in `sources:` or is marked as a
+# design parameter.
+
+sources:
+  fao_vol1:
+    title: "Snyder, R.L. and de Melo-Abreu, J.P. (2005). Frost Protection: fundamentals, practice and economics, Vol. 1. FAO Environment and Natural Resources Series 10."
+    url: "https://www.fao.org/4/y7223e/y7223e00.htm"
+  fao_table_4_5:
+    title: "FAO Frost Protection Vol. 1, Chapter 4, Table 4.5: A range of critical damage temperatures (°C) for grain, forage and silage crops (after Ventskevich, 1958)"
+    url: "https://www.fao.org/4/y7223e/y7223e0a.htm"
+  fao_radiation_frost:
+    title: "FAO Frost Protection Vol. 1, Chapter 1: radiation frosts are characterized by a clear sky, calm or very little wind, temperature inversion and low dew-point temperatures"
+    url: "https://www.fao.org/4/y7223e/y7223e07.htm"
+  fao_tissue_colder:
+    title: "FAO Frost Protection Vol. 1, Chapter 2: bud, flower and small-fruit temperature tends to be colder than air temperature, so protection should start at higher air temperatures than the Chapter 4 tables"
+    url: "https://www.fao.org/4/y7223e/y7223e08.htm"
+  imd_cold_wave:
+    title: "India Meteorological Department. Dos and Don'ts for cold wave / ground frost conditions in agriculture"
+    url: "https://mausam.imd.gov.in/mumbai/mcdata/eng_cwave.pdf"
+
+rule:
+  # Design parameters (not from a source). Tuned by the backtest.
+  # The forecast gives 2 m air temperature; flowers and pods exposed to a
+  # clear sky run colder than that (fao_tissue_colder), so the alert fires at
+  # an air temperature above tc_warm by this margin.
+  air_margin_c: 4.0
+  # Radiation-frost conditions (fao_radiation_frost), as numbers we chose.
+  # Averaged over the night window below.
+  max_cloud_cover_pct: 30
+  max_wind_speed_kmh: 10
+  # Hours checked each night, local time (IST). Minimum usually falls near sunrise.
+  night_start_hour: 18
+  night_end_hour: 8
+
+crops:
+  mustard:
+    names:
+      en: "Mustard"
+      hi: "सरसों"
+      pa: "ਸਰ੍ਹੋਂ"
+    botanical: "Brassica juncea (Indian mustard)"
+    # FAO Table 4.5 lists "white mustard" (Sinapis alba), the closest crop in
+    # the table. We use it as a proxy for Indian mustard (Brassica juncea);
+    # no stage-wise table for B. juncea was found. See docs/DECISIONS.md.
+    threshold_source: fao_table_4_5
+    threshold_note: "Values for white mustard (Sinapis alba), used as a proxy for Indian mustard."
+    stages:
+      vegetative:
+        label: {en: "Seedling / vegetative", hi: "पौध / बढ़वार", pa: "ਪਨੀਰੀ / ਵਾਧਾ"}
+        # FAO Table 4.5 "Germination" column for white mustard: -4, -6
+        tc_warm: -4.0
+        tc_cold: -6.0
+      flowering:
+        label: {en: "Flowering", hi: "फूल आना", pa: "ਫੁੱਲ ਪੈਣਾ"}
+        # FAO Table 4.5 "Flowering" column for white mustard: -2, -3
+        # Most sensitive stage.
+        tc_warm: -2.0
+        tc_cold: -3.0
+      pod:
+        label: {en: "Pod formation", hi: "फलियाँ बनना", pa: "ਫਲੀਆਂ ਬਣਨਾ"}
+        # FAO Table 4.5 "Fruiting" column for white mustard: -3, -4
+        tc_warm: -3.0
+        tc_cold: -4.0
+    actions:
+      # Wording for the message is generated from these. Bedrock may rephrase
+      # them but must not add new practices or doses.
+      - id: evening_light_irrigation
+        source: imd_cold_wave
+        text: {en: "Give a light irrigation in the evening. Moist soil keeps the crop warmer at night."}
+        enabled: true
+      - id: do_not_disturb_soil
+        source: imd_cold_wave
+        text: {en: "Do not hoe or loosen the soil before a frost night. Loose soil passes less heat up to the crop."}
+        enabled: true
+      - id: mustard_spray
+        source: imd_cold_wave
+        # Official IMD advice for mustard, rajmah and gram. Exact dose as published.
+        # Disabled until the team decides whether chemical advice goes in alerts.
+        text: {en: "To protect mustard from frost, IMD advises spraying dilute sulphuric acid at 0.1% (1 litre in 1000 litres of water) or thiourea at 500 ppm (500 g in 1000 litres of water)."}
+        enabled: false

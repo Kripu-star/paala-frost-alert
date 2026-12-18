@@ -69,7 +69,15 @@ Judges can't receive our WhatsApp test messages: Meta's test number reaches only
 | [University of Florida FAWN Cold Protection Toolkit](https://fawn.ifas.ufl.edu/tools/coldp) | Reference design: alerts sent at a grower's chosen critical temperature |
 | ICAR and state agricultural university advisories | Crop-specific actions and wording for Indian farmers _(citations added as the crop table is filled)_ |
 
-**Mustard critical temperatures by growth stage:** _to be filled from the sources above, each value with its citation. No value is guessed._
+**Mustard critical damage temperatures by growth stage** (FAO Table 4.5, values for white mustard, used as the closest listed proxy for Indian mustard):
+
+| Stage | Critical range (°C) | Alert uses |
+|---|---|---|
+| Seedling / vegetative | −4 to −6 | −4 |
+| Flowering (most sensitive) | −2 to −3 | −2 |
+| Pod formation | −3 to −4 | −3 |
+
+Flowers and pods under a clear sky run colder than the 2 m air temperature a forecast gives, so FAO advises starting protection at a higher air temperature than these tables. Paala adds a safety margin (a design parameter, tuned by the backtest). Protective actions come from the [IMD guide for cold wave and ground frost in agriculture](https://mausam.imd.gov.in/mumbai/mcdata/eng_cwave.pdf). The full configuration, with a source for every value, is in [`data/crops.yaml`](data/crops.yaml).
 
 ---
 
