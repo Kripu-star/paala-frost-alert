@@ -1,0 +1,28 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Paala - frost-night alerts for farmers (WinterHacks 2026)
+
+# Skeleton only. Resources are added as each part is built:
+#   - EventBridge Scheduler: daily afternoon trigger (IST)
+#   - Lambda: risk job, WhatsApp webhook, demo API
+#   - DynamoDB: farms, alerts, replies
+#   - S3: voice-note audio
+#   - API Gateway: webhook and demo API, with throttling
+# This template will not deploy until the first resource is added.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 256
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+
+Resources: {}
