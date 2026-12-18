@@ -27,6 +27,12 @@ sources:
   imd_cold_wave:
     title: "India Meteorological Department. Dos and Don'ts for cold wave / ground frost conditions in agriculture"
     url: "https://mausam.imd.gov.in/mumbai/mcdata/eng_cwave.pdf"
+  raj_agri_2026:
+    title: "Rajasthan Agriculture Department frost advisory, reported by First India News, 3 Jan 2026: light irrigation, smoke on north-west field edges, 0.1% sulphuric acid or soluble sulphur spray"
+    url: "https://firstindianews.com/news/the-agriculture-department-has-issued-an-advisory-for-farmers-in-rajasthan-advising-them-to-protect-their-crops-from-frost"
+  sknau_2021:
+    title: "Singh, S. et al. (2021). Frost management in mustard under climate change scenario in semi arid ecosystem of Rajasthan. The Pharma Innovation Journal 10(4): 918-921. Yield loss: no spray 58.7%, H2SO4 0.1% 14.9%, thiourea 500 ppm 10.5%."
+    url: "https://www.thepharmajournal.com/archives/2021/vol10issue4/PartM/10-4-117-406.pdf"
 
 rule:
   # Design parameters (not from a source). Tuned by the backtest.
@@ -84,7 +90,13 @@ crops:
         enabled: true
       - id: mustard_spray
         source: imd_cold_wave
-        # Official IMD advice for mustard, rajmah and gram. Exact dose as published.
-        # Disabled until the team decides whether chemical advice goes in alerts.
-        text: {en: "To protect mustard from frost, IMD advises spraying dilute sulphuric acid at 0.1% (1 litre in 1000 litres of water) or thiourea at 500 ppm (500 g in 1000 litres of water)."}
-        enabled: false
+        supporting_sources: [raj_agri_2026, sknau_2021]
+        # Official IMD advice for mustard, rajmah and gram, with the exact
+        # published doses. Thiourea is listed first: it needs no acid handling
+        # and gave the lowest yield loss in the SKNAU field trial.
+        # The doses and the safety line must be sent word for word: Bedrock
+        # may not change, round or drop them.
+        verbatim: true
+        text: {en: "If you can spray, IMD advises thiourea at 500 ppm (500 g in 1000 litres of water) or dilute sulphuric acid at 0.1% (1 litre in 1000 litres of water). The spray protects for about two weeks."}
+        safety: {en: "Sulphuric acid burns skin and eyes: always add the acid slowly to water, never water to acid, and wear gloves and eye protection. Confirm with your local KVK or agriculture officer before spraying."}
+        enabled: true
