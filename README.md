@@ -113,9 +113,20 @@ For every winter night in the archive window, compare **what the forecast said t
 
 ---
 
-## Run it locally _(planned)_
+## Run it locally
 
-Setup steps, environment variables and a mock mode that runs without AWS or WhatsApp will be added here.
+The frost engine runs on its own, with no AWS account or WhatsApp. Python 3.12:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r backend/requirements-dev.txt
+cd backend && ../.venv/bin/python -m pytest -q && cd ..
+.venv/bin/python scripts/replay.py
+```
+
+`scripts/replay.py` replays the Ganganagar night of Jan 13–14, 2026: it fetches what the forecast said a day ahead, runs the frost rule, and prints the decision, the "why this alert" line, and the station's recorded minimum. Use `--lat --lon --night --station --stage` for other nights.
+
+Deployment steps and a mock mode for the full app will be added here.
 
 ---
 
