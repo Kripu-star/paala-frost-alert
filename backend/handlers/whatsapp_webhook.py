@@ -1,0 +1,63 @@
+"""Lambda: Twilio WhatsApp webhook (POST /webhook/whatsapp).
+
+Checks X-Twilio-Signature, reads the farmer's done / not done reply and answers
+with TwiML. Storing the reply in DynamoDB is added with the farms/alerts table;
+until then the reply is logged as one JSON line (CloudWatch).
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import sys
+import urllib.parse
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from services.messenger import Reply, is_valid_signature, parse_reply, twiml  # noqa: E402
+
+ACK = {
+    Reply.DONE: "Thank you. Your reply is saved: done.",
+    Reply.NOT_DONE: "Thank you. Your reply is saved: not done.",
+    Reply.UNKNOWN: "Please reply DONE if you took the action, or NOT DONE if you did not.",
+}
+
+
+def _xml(status: int, body: str) -> dict:
+    return {"statusCode": status, "headers": {"Content-Type": "text/xml"}, "body": body}
+
+
+def _form(event: dict) -> dict[str, str]:
+    raw = event.get("body") or ""
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw).decode("utf-8")
+    return {k: v for k, v in urllib.parse.parse_qsl(raw, keep_blank_values=True)}
+
+
+def _public_url(event: dict) -> str:
+    """The URL Twilio signed. Set TWILIO_WEBHOOK_URL when behind a proxy or custom domain."""
+    if os.environ.get("TWILIO_WEBHOOK_URL"):
+        return os.environ["TWILIO_WEBHOOK_URL"]
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    ctx = event.get("requestContext") or {}
+    path = event.get("rawPath") or event.get("path") or ""
+    stage = ctx.get("stage")
+    if stage and stage != "$default" and not path.startswith(f"/{stage}"):
+        path = f"/{stage}{path}"
+    return f"https://{headers.get('host', ctx.get('domainName', ''))}{path}"
+
+
+def handler(event: dict, context=None) -> dict:
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    params = _form(event)
+    token = os.environ.get("TWILIO_AUTH_TOKEN", "")
+    if not token or not is_valid_signature(token, _public_url(event), params,
+                                           headers.get("x-twilio-signature")):
+        return _xml(403, twiml())
+
+    reply = parse_reply(params.get("Body"))
+    print(json.dumps({"event": "whatsapp_reply", "from": params.get("From"),
+                      "message_sid": params.get("MessageSid"), "reply": reply.value}))
+    return _xml(200, twiml(ACK[reply]))

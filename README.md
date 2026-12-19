@@ -30,7 +30,7 @@ flowchart LR
     BR --> PO["Amazon Polly<br/>voice note"]
     PO --> S3[("S3<br/>audio")]
     S3 --> SM["send_message()"]
-    SM -- "real farmer" --> WA["WhatsApp Cloud API"]
+    SM -- "real farmer" --> WA["WhatsApp via Twilio"]
     SM -- "demo farmer" --> DB[("DynamoDB")]
     WA -- "reply: done / not done" --> WH["Lambda: webhook"] --> DB
     AMP["Amplify site<br/>web demo + risk map"] --> DB
@@ -41,8 +41,8 @@ flowchart LR
 3. **The frost decision is made in code, never by the AI.** The rule combines a clear, calm, dry, cold night with the crop's critical temperature at its current growth stage. Crops are configuration (one row per crop and stage), not code.
 4. If there is risk, **Amazon Bedrock** writes a short advisory. It may only use the approved guidance it is given (FAO manual, ICAR and state agricultural university advisories). It never invents doses or new practices.
 5. **Amazon Polly** turns it into a voice note, stored in **S3**.
-6. One `send_message()` function picks the channel: real farmers get it on **WhatsApp**; demo farmers only get a database record.
-7. The farmer replies **done / not done**. The reply is stored in **DynamoDB**.
+6. One `send_message()` function picks the channel: real farmers get it on **WhatsApp** through **Twilio**; demo farmers only get a database record.
+7. The farmer replies **done / not done**. Twilio posts the reply to our webhook, which checks Twilio's signature and stores it in **DynamoDB**.
 8. An **Amplify** site hosts the public judge demo and a small risk map.
 
 Every alert carries a **"why this alert"** line, for example: _"Forecast minimum 1.2 °C, clear sky, wind 3 km/h. Mustard at flowering: critical temperature X °C."_
@@ -51,7 +51,7 @@ Every alert carries a **"why this alert"** line, for example: _"Forecast minimum
 
 ## Judge in 90 seconds _(planned)_
 
-Judges can't receive our WhatsApp test messages: Meta's test number reaches only 5 verified phones. So the public web demo runs the **same flow** and never sends to any phone.
+Our WhatsApp number is a Twilio trial sandbox: a phone only receives messages after it joins the sandbox. So the public web demo runs the **same flow** and never sends to any phone. Judges who want the real WhatsApp message can join the sandbox (see [WhatsApp integration](#whatsapp-integration-twilio-sandbox)).
 
 1. Open the demo: `<Amplify URL — added when deployed>`
 2. Click **"Try it as a Ganganagar farmer"**. This replays the real Jan 13, 2026 forecast.
@@ -107,7 +107,7 @@ For every winter night in the archive window, compare **what the forecast said t
 | Amazon DynamoDB | Farms, alerts, replies |
 | AWS Amplify | Public demo site |
 | Amazon API Gateway | Webhook and demo API, with throttling |
-| AWS Secrets Manager / SSM | WhatsApp token (never in the repo) |
+| AWS Secrets Manager / SSM | Twilio auth token (never in the repo) |
 
 **Cost per farmer per season:** _to be calculated and added._
 
@@ -127,6 +127,38 @@ cd backend && ../.venv/bin/python -m pytest -q && cd ..
 `scripts/replay.py` replays the Ganganagar night of Jan 13–14, 2026: it fetches what the forecast said a day ahead, runs the frost rule, and prints the decision, the "why this alert" line, and the station's recorded minimum. Use `--lat --lon --night --station --stage` for other nights.
 
 Deployment steps and a mock mode for the full app will be added here.
+
+---
+
+## WhatsApp integration (Twilio sandbox)
+
+Paala sends and receives WhatsApp messages through the **Twilio WhatsApp API** (trial sandbox). The code is in `backend/services/messenger.py` (sending, signature check, reply parsing) and `backend/handlers/whatsapp_webhook.py` (inbound webhook).
+
+### Join the sandbox (testers and judges)
+1. Open a WhatsApp chat with **+1 737 250 8034**.
+2. Send the join code: `join twilio-trial`.
+3. Once joined, your phone can receive Paala alerts and reply **done** or **not done**.
+
+### Settings
+Copy `.env.example` to `.env` in the repo root and fill in the values from the Twilio Console. `.env` is gitignored; never commit it. In AWS the same values come from SSM / Secrets Manager.
+
+```env
+TWILIO_ACCOUNT_SID=your_account_sid
+TWILIO_AUTH_TOKEN=your_auth_token
+TWILIO_WHATSAPP_FROM=whatsapp:+17372508034
+TWILIO_ALERT_CONTENT_SID=HX...           # approved template for the first message
+TWILIO_WEBHOOK_URL=https://<public-url>/webhook/whatsapp
+```
+
+### Rules that shape the messages
+- Both numbers carry a `whatsapp:` prefix.
+- Outside the 24-hour window after the farmer last wrote to us, only a pre-approved Content template (`ContentSid`) can be sent. Inside it, free text and the MP3 voice note (a public `MediaUrl`) are allowed.
+- Demo farmers never reach Twilio: `send_message()` only returns what it would have sent.
+
+### Webhook
+1. Expose the backend, e.g. `ngrok http 8000`, or use the deployed API URL.
+2. In the Twilio Console → **Try it out → Send a WhatsApp message → Sandbox settings**, set **When a message comes in** to `https://<public-url>/webhook/whatsapp` (POST).
+3. Set `TWILIO_WEBHOOK_URL` to that exact URL. The webhook rejects any request whose `X-Twilio-Signature` doesn't match, and replies with TwiML (`text/xml`).
 
 ---
 
