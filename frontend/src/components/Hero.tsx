@@ -18,14 +18,15 @@ export function Hero({ started, onStart }: Props) {
         morning and it is too late.
       </p>
       <p className="lede">
-        Paala sends that warning on WhatsApp the afternoon before the frost night: what to do, and why.
+        Paala <strong>calls the farmer</strong> the evening before the frost night, in Hindi: what to do, and
+        why. No smartphone, no internet, no reading. Joining takes one missed call.
       </p>
       {!started && (
         <button className="btn btn-big" onClick={onStart}>
           Try it as a Ganganagar farmer →
         </button>
       )}
-      <p className="hero-note">A replay of a real forecast. Nothing is sent to any phone.</p>
+      <p className="hero-note">A replay of a real forecast. No phone is called from this page.</p>
     </header>
   );
 }

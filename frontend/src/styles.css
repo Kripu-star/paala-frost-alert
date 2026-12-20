@@ -74,23 +74,22 @@ a { color: inherit; text-decoration-thickness: 2px; }
 
 .split { display: grid; grid-template-columns: minmax(0, 380px) 1fr; gap: 40px; align-items: start; }
 .aside { font-size: 20px; border-left: 6px solid var(--lilac); padding-left: 16px; margin: 0; }
+.aside p { margin: 0 0 14px; }
 .fine { font: 400 14px var(--mono); margin-top: 16px; }
 
-/* Stage tabs */
-.stage-tabs { display: flex; flex-wrap: wrap; gap: 14px; }
-.stage-tab {
-  display: grid;
-  text-align: left;
-  font: inherit;
-  color: inherit;
+/* Language switch */
+.lang-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 20px; }
+.lang-switch span { font: 700 13px var(--mono); text-transform: uppercase; }
+.lang-switch button {
+  font: 700 16px var(--sans);
+  color: var(--ink);
   background: #fff;
   border: var(--border);
-  box-shadow: 4px 4px 0 var(--ink);
-  padding: 12px 18px;
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 6px 14px;
   cursor: pointer;
 }
-.stage-tab span { font: 400 13px var(--mono); }
-.stage-tab[aria-pressed="true"] { background: var(--butter); transform: translate(4px, 4px); box-shadow: none; }
+.lang-switch button[aria-pressed="true"] { background: var(--butter); transform: translate(3px, 3px); box-shadow: none; }
 
 /* Phone */
 .phone { border: var(--border); box-shadow: var(--shadow); background: var(--sky); border-radius: 28px; overflow: hidden; }
@@ -116,6 +115,53 @@ a { color: inherit; text-decoration-thickness: 2px; }
 .bubble-audio { width: 100%; margin-top: 10px; }
 
 @keyframes arrive { from { transform: translateY(12px); opacity: 0; } }
+
+/* Calls */
+.phone-call .phone-screen { min-height: 420px; }
+.phone-screen-dark { background: var(--ink); color: var(--paper); }
+.ringing { align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 32px 16px; }
+.call-time { font: 700 14px var(--mono); margin: 0 0 18px; opacity: 0.8; }
+.call-avatar {
+  display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%;
+  background: var(--mint); color: var(--ink); font: 700 40px var(--sans);
+  border: 3px solid var(--paper); animation: ring 1.4s ease-out infinite;
+}
+.call-name { font-size: 30px; font-weight: 700; margin: 12px 0 0; }
+.call-sub { font: 400 14px var(--mono); margin: 0 0 28px; }
+.btn-answer { background: var(--mint); border-color: var(--paper); box-shadow: 4px 4px 0 var(--paper); min-width: 60%; }
+.btn-answer:hover { box-shadow: 6px 6px 0 var(--paper); }
+
+@keyframes ring {
+  0% { box-shadow: 0 0 0 0 rgba(184, 240, 207, 0.7); }
+  100% { box-shadow: 0 0 0 26px rgba(184, 240, 207, 0); }
+}
+
+.caption { border: 2px solid var(--ink); background: #fff; border-radius: 4px 16px 16px 16px; padding: 12px 14px; font-size: 15px; animation: arrive 300ms ease-out; }
+.caption-said { font-weight: 700; margin: 0; }
+.caption-sub { font: 400 13px var(--mono); margin: 6px 0 0; }
+.caption-actions { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+.caption-digits { font: 700 20px var(--mono); letter-spacing: 0.08em; margin: 8px 0 0; }
+.caption-done { background: var(--mint); }
+.paala-id { font: 700 30px var(--mono); letter-spacing: 0.1em; margin: 6px 0 0; }
+
+.keypad { display: grid; gap: 10px; }
+.keypad-reply { grid-template-columns: 1fr 1fr; }
+.key {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  font: inherit; color: var(--ink); background: #fff;
+  border: var(--border); box-shadow: 4px 4px 0 var(--ink);
+  padding: 10px 14px; cursor: pointer;
+}
+.key:disabled { cursor: progress; opacity: 0.7; }
+.key[aria-pressed="true"] { background: var(--butter); transform: translate(4px, 4px); box-shadow: none; }
+.key-digit {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  border: 2px solid var(--ink); background: var(--paper); font: 700 20px var(--mono);
+}
+.key-label { display: grid; line-height: 1.25; }
+.key-label span { font: 400 12px var(--mono); }
+.key-done { background: var(--mint); }
+.key-not_done { background: var(--peach); }
 
 /* Why card */
 .why { display: grid; gap: 16px; }
@@ -165,6 +211,6 @@ a { color: inherit; text-decoration-thickness: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bubble { animation: none; }
+  .bubble, .caption, .call-avatar { animation: none; }
   .btn { transition: none; }
 }

@@ -1,31 +1,42 @@
 import type { DemoApi } from "../api/client";
-import type { Stage } from "../api/types";
+import type { Lang, Stage } from "../api/types";
 import { longDate } from "../format";
 import { useReplay } from "../useReplay";
 import { Chapter } from "./Chapter";
 import { NightChart } from "./NightChart";
 import { ObservedCard } from "./ObservedCard";
-import { PhoneChat } from "./PhoneChat";
-import { StageTabs } from "./StageTabs";
+import { LangSwitch } from "./LangSwitch";
+import { PhoneCall } from "./PhoneCall";
+import { SignupCall } from "./SignupCall";
 import { WhyCard } from "./WhyCard";
 
 interface Props {
   api: DemoApi;
   stage: Stage;
   onStageChange: (stage: Stage) => void;
+  lang: Lang;
+  onLangChange: (lang: Lang) => void;
 }
 
-export function Story({ api, stage, onStageChange }: Props) {
-  const state = useReplay(api, stage);
+export function Story({ api, stage, onStageChange, lang, onLangChange }: Props) {
+  const state = useReplay(api, stage, lang);
 
   return (
     <div className="story">
-      <Chapter number="01" title="The afternoon of 13 January">
+      <Chapter number="01" title="Joining takes one missed call">
         <p>
-          You grow mustard on the plains outside Ganganagar, Rajasthan. The forecast for tonight looks
-          ordinary. What stage is your crop at?
+          You grow mustard on the plains outside Ganganagar, Rajasthan. You saw a poster at the seed shop: give
+          Paala a missed call. It costs nothing. A few seconds later Paala calls back with two questions you
+          answer on the keypad. What stage is your crop at?
         </p>
-        <StageTabs stage={stage} onChange={onStageChange} />
+        <LangSwitch lang={lang} onChange={onLangChange} />
+        <div className="split">
+          <SignupCall stage={stage} lang={lang} onChange={onStageChange} />
+          <p className="aside">
+            No app, no internet, no reading. Any phone can do this. The PIN code tells Paala where your field
+            is, and your 6-digit Paala number is what you quote at the KVK or the shop.
+          </p>
+        </div>
       </Chapter>
 
       {state.status === "loading" && <p className="status">Reading tonight's forecast…</p>}
@@ -33,13 +44,19 @@ export function Story({ api, stage, onStageChange }: Props) {
 
       {state.status === "ready" && (
         <>
-          <Chapter number="02" title="Your phone buzzes">
+          <Chapter number="02" title="13 January, 17:30. Your phone rings">
             <div className="split">
-              <PhoneChat key={state.replay.alert_id} api={api} replay={state.replay} />
-              <p className="aside">
-                Every alert ends with a question: did you do it? The reply tells us whether the warning turned
-                into action in the field.
-              </p>
+              <PhoneCall key={`${state.replay.alert_id}-${lang}`} api={api} replay={state.replay} lang={lang} />
+              <div className="aside">
+                <p>
+                  Paala calls at half past five, while there is still light to water the field. You hear what to
+                  do tonight, and why, in your language.
+                </p>
+                <p>
+                  The call ends with a question: press 1 if you did it, 2 if you could not. That one key tells
+                  us whether the warning turned into action in the field.
+                </p>
+              </div>
             </div>
           </Chapter>
 
@@ -53,7 +70,8 @@ export function Story({ api, stage, onStageChange }: Props) {
             />
             <p className="fine">
               The decision is plain code with fixed thresholds from the FAO frost manual. AI only writes the
-              message. Night of {longDate(state.replay.night_of)}, {state.replay.forecast_source}.
+              message. Night of {longDate(state.replay.night_of)}, {state.replay.forecast_source}. The same
+              alert can also go out on WhatsApp; that channel turns on once the business account is approved.
             </p>
           </Chapter>
 

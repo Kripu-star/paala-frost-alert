@@ -1,8 +1,8 @@
-import type { Replay, ReplyChoice, SavedReply, Stage } from "./types";
+import type { Lang, Replay, ReplyChoice, SavedReply, Stage } from "./types";
 import { mockApi } from "./mock";
 
 export interface DemoApi {
-  replay(stage: Stage): Promise<Replay>;
+  replay(stage: Stage, lang: Lang): Promise<Replay>;
   reply(alertId: string, reply: ReplyChoice): Promise<SavedReply>;
 }
 
@@ -20,7 +20,7 @@ function httpApi(baseUrl: string): DemoApi {
   }
 
   return {
-    replay: (stage) => post("/demo/replay", { scenario: SCENARIO, crop: "mustard", stage, lang: "en" }),
+    replay: (stage, lang) => post("/demo/replay", { scenario: SCENARIO, crop: "mustard", stage, lang }),
     reply: (alertId, reply) => post("/demo/reply", { alert_id: alertId, reply }),
   };
 }
