@@ -11,12 +11,12 @@ import json
 import os
 
 KEYS = ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM",
-        "TWILIO_ALERT_CONTENT_SID")
+        "TWILIO_ALERT_CONTENT_SID", "D360_API_KEY", "D360_WEBHOOK_TOKEN")
 
 
 def load_twilio_env(client=None) -> None:
     arn = os.environ.get("TWILIO_SECRET_ARN")
-    if not arn or os.environ.get("TWILIO_AUTH_TOKEN"):
+    if not arn or os.environ.get("_PAALA_SECRETS_LOADED"):
         return
     if client is None:
         import boto3
@@ -25,3 +25,4 @@ def load_twilio_env(client=None) -> None:
     for k in KEYS:
         if values.get(k):
             os.environ[k] = values[k]
+    os.environ["_PAALA_SECRETS_LOADED"] = "1"

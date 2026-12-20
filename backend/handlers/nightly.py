@@ -26,6 +26,7 @@ from services.forecast import fetch_live, night_window, parse_hourly  # noqa: E4
 from services.frost_rule import InsufficientData, Level, assess  # noqa: E402
 from services.messages import build_message, speech_text, whatsapp_text  # noqa: E402
 from services.messenger import MessengerError, Recipient, send_message  # noqa: E402
+from services import d360  # noqa: E402
 from services.secrets import load_twilio_env  # noqa: E402
 from services.writer import maybe_reword  # noqa: E402
 
@@ -49,6 +50,12 @@ def _tables():
 
 
 def _send(phone: str, *, body: str | None = None, media_url: str | None = None) -> dict:
+    if os.environ.get("D360_API_KEY"):  # 360dialog sandbox (D-31)
+        try:
+            msg = d360.text_body(phone, body) if body else d360.audio_body(phone, media_url)
+            return {"sid": d360.send(msg), "status": "sent", "provider": "360dialog"}
+        except d360.D360Error as e:
+            return {"error": str(e)[:200], "provider": "360dialog"}
     try:
         r = send_message(Recipient(phone, is_demo=False), body=body, media_url=media_url)
         return {"sid": r.message_sid, "status": r.status}

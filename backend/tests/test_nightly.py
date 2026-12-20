@@ -60,10 +60,41 @@ def test_secret_loaded_only_when_needed(monkeypatch):
         def get_secret_value(self, SecretId):
             Fake.calls += 1
             return {"SecretString": '{"TWILIO_AUTH_TOKEN": "t", "TWILIO_ACCOUNT_SID": "AC1"}'}
-    for k in ("TWILIO_AUTH_TOKEN", "TWILIO_ACCOUNT_SID"):
-        monkeypatch.delenv(k, raising=False)
+    for k in ("TWILIO_AUTH_TOKEN", "TWILIO_ACCOUNT_SID", "_PAALA_SECRETS_LOADED"):
+        monkeypatch.setenv(k, "x")
+        monkeypatch.delenv(k)
     monkeypatch.setenv("TWILIO_SECRET_ARN", "arn:test")
     load_twilio_env(Fake())
     load_twilio_env(Fake())
     import os
     assert os.environ["TWILIO_AUTH_TOKEN"] == "t" and Fake.calls == 1
+
+
+# --- 360dialog sandbox ---
+
+def test_d360_used_when_key_set(monkeypatch, config):
+    from services import d360
+    monkeypatch.setenv("D360_API_KEY", "k")
+    monkeypatch.delenv("AUDIO_BUCKET", raising=False)
+    sent = []
+    monkeypatch.setattr(d360, "send", lambda body, key=None, post=None: sent.append(body) or "wamid.1")
+    rec = nightly.check_subscriber(SUB, config, "ganganagar-2026-01-13", NOW)
+    assert rec["text_result"] == {"sid": "wamid.1", "status": "sent", "provider": "360dialog"}
+    assert sent[0]["to"] == "919800000001" and sent[0]["type"] == "text"
+    assert "थायोयूरिया" in sent[0]["text"]["body"]
+
+
+def test_d360_inbound_parsing_and_token(monkeypatch):
+    import json
+    from handlers import d360_webhook
+    from services import d360
+    payload = {"entry": [{"changes": [{"field": "messages", "value": {"messages": [
+        {"from": "919800000001", "id": "wamid.9", "type": "text", "text": {"body": "हो गया"}}]}}]}]}
+    assert d360.inbound_texts(payload) == [("919800000001", "wamid.9", "हो गया")]
+    monkeypatch.setenv("_PAALA_SECRETS_LOADED", "1")
+    monkeypatch.setenv("D360_WEBHOOK_TOKEN", "secret-token")
+    monkeypatch.delenv("ALERTS_TABLE", raising=False)
+    monkeypatch.delenv("D360_API_KEY", raising=False)
+    ev = {"body": json.dumps(payload)}
+    assert d360_webhook.handler({**ev, "queryStringParameters": {"t": "wrong"}})["statusCode"] == 403
+    assert d360_webhook.handler({**ev, "queryStringParameters": {"t": "secret-token"}})["statusCode"] == 200

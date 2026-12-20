@@ -126,6 +126,21 @@ Resources:
       Events:
         Inbound: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /webhook/whatsapp, Method: POST}}
 
+  D360WebhookFunction:
+    Type: AWS::Serverless::Function
+    Metadata: {BuildMethod: makefile}
+    Properties:
+      FunctionName: !Sub paala-${Stage}-d360-webhook
+      Handler: handlers/d360_webhook.handler
+      Environment:
+        Variables:
+          TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
+      Events:
+        Inbound: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /webhook/d360, Method: POST}}
+
   NightlyFunction:
     Type: AWS::Serverless::Function
     Metadata: {BuildMethod: makefile}
