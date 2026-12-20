@@ -180,3 +180,12 @@ def test_key_per_phone(monkeypatch):
     monkeypatch.setenv("D360_API_KEY", "default")
     monkeypatch.setenv("D360_KEYS", '{"+919800000002": "friend"}')
     assert d360.key_for("919800000002") == "friend" and d360.key_for(PHONE) == "default"
+
+
+def test_risky_night_at_setup_gives_first_action(config):
+    risky = lambda f: ("alert", 1.6, "कल सुबह 7 बजे के आसपास")
+    f = {"phone": PHONE, "step": "time", "lang": "hi", "crop": "mustard", "stage": "flowering", "place": "x"}
+    _, out, _ = onboarding.handle(f, msg(choice="t_17"), config, risky, "2026-12-20T15:00", translator=fake_tr)
+    assert "हल्की सिंचाई" in body_of(out) and "शाम 5 बजे आएगी" in body_of(out)
+    _, out, _ = onboarding.handle(f, msg(choice="t_16"), config, risky, "2026-12-20T19:30", translator=fake_tr)
+    assert "हल्की सिंचाई" in body_of(out) and "आएगी" not in body_of(out)

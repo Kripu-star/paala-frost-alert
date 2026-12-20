@@ -158,7 +158,8 @@ def handler(event: dict | None = None, context=None) -> dict:
     everyone = bool(scenario or event.get("all"))
     summary = {"checked": 0, "alerts": 0, "errors": 0, "hour": hour}
     for sub in subscribers.scan().get("Items", []):
-        if sub.get("active") is False or sub.get("step", "done") != "done":
+        # Anyone with a saved field, crop and stage gets alerts, even half-way through a change.
+        if sub.get("active") is False or not all(sub.get(k) for k in ("lat", "lon", "crop", "stage")):
             continue
         if not everyone and int(sub.get("alert_hour", 17)) != int(hour):
             continue

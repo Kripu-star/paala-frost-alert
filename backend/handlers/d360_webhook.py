@@ -86,19 +86,24 @@ def handler(event: dict, context=None) -> dict:
         farmer = subscribers.get_item(Key={"phone": msg["from"]}).get("Item")
         if farmer and msg["id"] and farmer.get("last_msg_id") == msg["id"]:
             continue  # 360dialog delivered the same message again
+        before = farmer
         farmer, outbound, reply = onboarding.handle(farmer, msg, _config(), live_check, now)
-        farmer["last_msg_id"] = msg["id"]
-        subscribers.put_item(Item=farmer)
-        print(json.dumps({"event": "conversation", "step": farmer.get("step"), "type": msg["type"],
-                          "reply": reply and reply["reply"]}))
-        if reply:
+        if reply:  # a done / not done answer is data, kept even if the thank-you fails
             alerts.put_item(Item={"alert_id": f"reply-{msg['id'] or now}", "kind": "reply",
                                   "created_at": now, "phone": msg["from"], "provider": "360dialog",
                                   **reply})
+        sent_all = True
         for body in outbound:
             try:
                 d360.send(body)
             except d360.D360Error as e:
                 print(json.dumps({"event": "send_failed", "detail": str(e)[:200]}))
+                sent_all = False
                 break
+        # Move the conversation on only if the farmer actually saw the next question.
+        if sent_all or before is None:
+            farmer["last_msg_id"] = msg["id"]
+            subscribers.put_item(Item=farmer)
+        print(json.dumps({"event": "conversation", "step": farmer.get("step"), "type": msg["type"],
+                          "reply": reply and reply["reply"], "saved": sent_all}))
     return _ok()

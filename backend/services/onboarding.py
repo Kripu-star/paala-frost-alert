@@ -86,9 +86,10 @@ T = {
     "menu_btn": ("Choose", "चुनें"),
     "tonight_ok": ("Tonight: no frost risk ✅ (low {temp}, {when})",
                    "आज रात: खतरा नहीं ✅ (सबसे कम {temp}, {when})"),
-    "tonight_risk": ("⚠️ Frost risk tonight ({temp}, {when}). The full alert comes at your "
-                     "evening time.",
-                     "⚠️ आज रात पाले का खतरा है ({temp}, {when})। पूरी चेतावनी शाम के तय समय पर आएगी।"),
+    "tonight_risk": ("⚠️ Frost risk tonight ({temp}, {when}). This evening: {action}",
+                     "⚠️ आज रात पाले का खतरा है ({temp}, {when})। आज शाम: {action}"),
+    "full_alert_at": ("The full alert with the voice note comes at {time}.",
+                      "पूरी चेतावनी आवाज़ संदेश के साथ {time} आएगी।"),
     "tonight_unknown": ("Couldn't get tonight's forecast just now; I'll check again this evening.",
                         "आज का पूर्वानुमान अभी नहीं मिला, शाम को फिर जाँचूँगा।"),
     "ack_done": ("Thank you! ✅ Saved: done.", "धन्यवाद! ✅ दर्ज हुआ: काम हो गया।"),
@@ -194,8 +195,17 @@ class Conversation:
             tonight = self.t("tonight_unknown")
         else:
             level, temp, when = check
-            tonight = self.t("tonight_risk" if level == "alert" else "tonight_ok",
-                             temp=f"{temp:.1f} °C".replace("-", "\u2212"), when=when)
+            temp_s = f"{temp:.1f} °C".replace("-", "\u2212")
+            if level == "alert":
+                # Give the first action now: setup may happen after the farmer's alert hour.
+                first = self.cfg.crop(self.f["crop"]).enabled_actions()[0].text
+                tonight = self.t("tonight_risk", temp=temp_s, when=when,
+                                 action=self.text(first["en"], first["hi"]))
+                hour = int(self.f.get("alert_hour", DEFAULT_HOUR))
+                if int(self.now[11:13]) < hour:
+                    tonight += "\n" + self.t("full_alert_at", time=self.summary()["time"])
+            else:
+                tonight = self.t("tonight_ok", temp=temp_s, when=when)
         body = self.t("done", tonight=tonight, **self.summary())
         if self.lang in LABEL:
             body = LABEL[self.lang] + "\n" + body

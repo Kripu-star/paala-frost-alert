@@ -117,6 +117,32 @@ def test_d360_inbound_parsing_and_token(monkeypatch):
     assert len(sent) == 1
 
 
+def test_d360_state_not_saved_when_reply_fails(monkeypatch):
+    import json
+    from handlers import d360_webhook
+    from services import d360
+    monkeypatch.setenv("_PAALA_SECRETS_LOADED", "1")
+    monkeypatch.setenv("D360_WEBHOOK_TOKEN", "tok")
+
+    class T:
+        def __init__(self): self.items = {}
+        def get_item(self, Key): return {"Item": dict(self.items[Key["phone"]])} if Key.get("phone") in self.items else {}
+        def put_item(self, Item): self.items[Item.get("phone") or Item.get("alert_id")] = Item
+    subs, alerts = T(), T()
+    subs.items["+919800000001"] = {"phone": "+919800000001", "step": "done", "lang": "hi",
+                                   "crop": "mustard", "stage": "flowering", "lat": "1", "lon": "2"}
+    monkeypatch.setattr(d360_webhook, "_tables", lambda: (subs, alerts))
+
+    def limit(body, key=None, post=None):
+        raise d360.D360Error("360dialog HTTP 429 (Message limit reached)")
+    monkeypatch.setattr(d360, "send", limit)
+    payload = {"entry": [{"changes": [{"value": {"messages": [
+        {"from": "919800000001", "id": "w2", "type": "interactive",
+         "interactive": {"type": "list_reply", "list_reply": {"id": "m_location", "title": "x"}}}]}}]}]}
+    d360_webhook.handler({"body": json.dumps(payload), "queryStringParameters": {"t": "tok"}})
+    assert subs.items["+919800000001"]["step"] == "done"  # unchanged: the farmer never saw the question
+
+
 def test_d360_button_tap_is_read(monkeypatch):
     from services import d360
     payload = {"entry": [{"changes": [{"value": {"messages": [
