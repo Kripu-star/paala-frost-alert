@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 from services.crops import load_config  # noqa: E402
 from services.forecast import fetch_live, night_window, parse_hourly  # noqa: E402
 from services.frost_rule import InsufficientData, Level, assess  # noqa: E402
-from services.messages import build_message, speech_text, whatsapp_text  # noqa: E402
+from services.messages import BUTTONS, build_message, speech_text, whatsapp_text  # noqa: E402
 from services.messenger import MessengerError, Recipient, send_message  # noqa: E402
 from services import d360  # noqa: E402
 from services.secrets import load_twilio_env  # noqa: E402
@@ -49,11 +49,25 @@ def _tables():
     return db.Table(os.environ["SUBSCRIBERS_TABLE"]), db.Table(os.environ["ALERTS_TABLE"])
 
 
-def _send(phone: str, *, body: str | None = None, media_url: str | None = None) -> dict:
+def _send(phone: str, *, body: str | None = None, media_url: str | None = None,
+          buttons=None) -> dict:
     if os.environ.get("D360_API_KEY"):  # 360dialog sandbox (D-31)
         try:
-            msg = d360.text_body(phone, body) if body else d360.audio_body(phone, media_url)
-            return {"sid": d360.send(msg), "status": "sent", "provider": "360dialog"}
+            if body and buttons and len(body) <= d360.MAX_BUTTON_BODY:
+                msg = d360.interactive_body(phone, body, buttons)
+            elif body:
+                msg = d360.text_body(phone, body)
+            else:
+                msg = d360.audio_body(phone, media_url)
+            try:
+                return {"sid": d360.send(msg), "status": "sent", "provider": "360dialog",
+                        **({"buttons": True} if msg["type"] == "interactive" else {})}
+            except d360.D360Error as e:
+                if msg["type"] != "interactive" or "429" in str(e):
+                    raise
+                print(json.dumps({"event": "buttons_refused", "detail": str(e)[:200]}))
+                return {"sid": d360.send(d360.text_body(phone, body)), "status": "sent",
+                        "provider": "360dialog", "buttons": False}
         except d360.D360Error as e:
             return {"error": str(e)[:200], "provider": "360dialog"}
     try:
@@ -91,11 +105,13 @@ def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dic
     if a.level is not Level.ALERT:
         return record
     m = maybe_reword(build_message(a, crop, lang), a.min_temp_c)
-    text = whatsapp_text(m)
+    use_buttons = bool(os.environ.get("D360_API_KEY"))
+    text = whatsapp_text(m, buttons=use_buttons)
     if scenario:
         text = REPLAY_NOTE[lang] + "\n\n" + text
     record["message"] = text
-    record["text_result"] = _send(sub["phone"], body=text)
+    record["text_result"] = _send(sub["phone"], body=text,
+                                  buttons=BUTTONS[lang] if use_buttons else None)
     if os.environ.get("AUDIO_BUCKET") and "error" not in record["text_result"]:
         try:
             from services.voice import voice_note_url

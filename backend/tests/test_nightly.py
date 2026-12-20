@@ -79,9 +79,15 @@ def test_d360_used_when_key_set(monkeypatch, config):
     sent = []
     monkeypatch.setattr(d360, "send", lambda body, key=None, post=None: sent.append(body) or "wamid.1")
     rec = nightly.check_subscriber(SUB, config, "ganganagar-2026-01-13", NOW)
-    assert rec["text_result"] == {"sid": "wamid.1", "status": "sent", "provider": "360dialog"}
-    assert sent[0]["to"] == "919800000001" and sent[0]["type"] == "text"
-    assert "थायोयूरिया" in sent[0]["text"]["body"]
+    assert rec["text_result"] == {"sid": "wamid.1", "status": "sent", "provider": "360dialog",
+                                  "buttons": True}
+    msg = sent[0]
+    assert msg["to"] == "919800000001" and msg["type"] == "interactive"
+    body = msg["interactive"]["body"]["text"]
+    assert "थायोयूरिया" in body and len(body) <= 1024
+    ids = [b["reply"]["id"] for b in msg["interactive"]["action"]["buttons"]]
+    titles = [b["reply"]["title"] for b in msg["interactive"]["action"]["buttons"]]
+    assert ids == ["done", "not_done"] and all(len(t) <= 20 for t in titles)
 
 
 def test_d360_inbound_parsing_and_token(monkeypatch):
@@ -98,3 +104,27 @@ def test_d360_inbound_parsing_and_token(monkeypatch):
     ev = {"body": json.dumps(payload)}
     assert d360_webhook.handler({**ev, "queryStringParameters": {"t": "wrong"}})["statusCode"] == 403
     assert d360_webhook.handler({**ev, "queryStringParameters": {"t": "secret-token"}})["statusCode"] == 200
+
+
+def test_d360_button_tap_is_read(monkeypatch):
+    from services import d360
+    payload = {"entry": [{"changes": [{"value": {"messages": [
+        {"from": "919800000001", "id": "wamid.b", "type": "interactive",
+         "interactive": {"type": "button_reply", "button_reply": {"id": "not_done", "title": "❌ नहीं हो पाया"}}}]}}]}]}
+    assert d360.inbound_replies(payload) == [("919800000001", "wamid.b", "❌ नहीं हो पाया", "not_done")]
+
+
+def test_d360_falls_back_to_text_if_buttons_refused(monkeypatch, config):
+    from services import d360
+    monkeypatch.setenv("D360_API_KEY", "k")
+    monkeypatch.delenv("AUDIO_BUCKET", raising=False)
+    sent = []
+
+    def fake(body, key=None, post=None):
+        sent.append(body["type"])
+        if body["type"] == "interactive":
+            raise d360.D360Error("360dialog HTTP 400 (unsupported)")
+        return "wamid.2"
+    monkeypatch.setattr(d360, "send", fake)
+    rec = nightly.check_subscriber(SUB, config, "ganganagar-2026-01-13", NOW)
+    assert sent == ["interactive", "text"] and rec["text_result"]["buttons"] is False

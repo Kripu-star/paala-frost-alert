@@ -48,15 +48,16 @@ def handler(event: dict, context=None) -> dict:
         return _ok(400)
 
     now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    for sender, msg_id, text in d360.inbound_texts(payload):
-        reply = parse_reply(text)
+    for sender, msg_id, text, button in d360.inbound_replies(payload):
+        reply = Reply(button) if button in ("done", "not_done") else parse_reply(text)
         print(json.dumps({"event": "whatsapp_reply", "provider": "360dialog", "reply": reply.value}))
         if os.environ.get("ALERTS_TABLE"):
             import boto3
             boto3.resource("dynamodb").Table(os.environ["ALERTS_TABLE"]).put_item(Item={
                 "alert_id": f"reply-{msg_id or now.strftime('%Y%m%d%H%M%S')}", "kind": "reply",
                 "created_at": now.strftime("%Y-%m-%dT%H:%M"), "phone": "+" + sender.lstrip("+"),
-                "reply": reply.value, "text": text[:500], "provider": "360dialog"})
+                "reply": reply.value, "text": text[:500], "provider": "360dialog",
+                "via": "button" if button else "text"})
         if ACK[reply] and os.environ.get("D360_API_KEY"):
             try:
                 d360.send(d360.text_body(sender, ACK[reply]))

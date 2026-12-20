@@ -48,6 +48,18 @@ def audio_body(to: str, link: str) -> dict:
             "to": _digits(to), "type": "audio", "audio": {"link": link}}
 
 
+MAX_BUTTON_BODY = 1024  # WhatsApp limit for an interactive message body
+
+
+def interactive_body(to: str, text: str, buttons) -> dict:
+    """Text with up to three reply buttons: (id, title) pairs, titles <= 20 characters."""
+    return {"messaging_product": "whatsapp", "recipient_type": "individual",
+            "to": _digits(to), "type": "interactive",
+            "interactive": {"type": "button", "body": {"text": text},
+                            "action": {"buttons": [{"type": "reply", "reply": {"id": i, "title": t}}
+                                                   for i, t in buttons]}}}
+
+
 def send(body: dict, key: str | None = None, post=_post) -> str | None:
     """Send one message; returns the message id."""
     key = key or os.environ["D360_API_KEY"]
@@ -60,13 +72,23 @@ def set_webhook(url: str, key: str | None = None, post=_post) -> dict:
     return post("/v1/configs/webhook", {"url": url}, key or os.environ["D360_API_KEY"])
 
 
-def inbound_texts(payload: dict) -> list[tuple[str, str, str]]:
-    """(from, message id, text) for every inbound text message in a webhook payload."""
+def inbound_replies(payload: dict) -> list[tuple[str, str, str, str | None]]:
+    """(from, message id, text, button id) for every inbound text or button tap."""
     out = []
     for entry in payload.get("entry", []):
         for change in entry.get("changes", []):
             for m in (change.get("value") or {}).get("messages", []) or []:
-                if m.get("type") == "text":
-                    out.append((m.get("from") or m.get("from_user_id") or "", m.get("id", ""),
-                                (m.get("text") or {}).get("body", "")))
+                sender, mid, kind = m.get("from") or m.get("from_user_id") or "", m.get("id", ""), m.get("type")
+                if kind == "text":
+                    out.append((sender, mid, (m.get("text") or {}).get("body", ""), None))
+                elif kind == "interactive":
+                    r = (m.get("interactive") or {}).get("button_reply") or {}
+                    out.append((sender, mid, r.get("title", ""), r.get("id")))
+                elif kind == "button":  # quick reply on a template
+                    b = m.get("button") or {}
+                    out.append((sender, mid, b.get("text", ""), b.get("payload")))
     return out
+
+
+def inbound_texts(payload: dict) -> list[tuple[str, str, str]]:
+    return [(f, i, t) for f, i, t, _ in inbound_replies(payload)]
