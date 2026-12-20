@@ -34,23 +34,26 @@ def main() -> None:
                          rule.night_start_hour, rule.night_end_hour)
     place = {"name": "Ganganagar, Rajasthan", "lat": raw["latitude"], "lon": raw["longitude"]}
 
-    stages = {}
-    for key in crop.stages:
-        a = assess(night, crop, key, rule)
-        m = build_message(a, crop, "en")
-        body = alert_response(
-            alert_id=f"demo-ganganagar-2026-01-13-{key}", place=place, night_of=NIGHT,
-            forecast_source=SOURCE, night=night, a=a, crop=crop, rule=rule,
-            message=message_json(m), observed=OBSERVED,
-            delivery={"channel": "demo", "status": "demo" if m else "no_message"})
-        body.pop("rule")
-        stages[key] = body
+    langs = {}
+    for lang in ("en", "hi"):
+        stages = {}
+        for key in crop.stages:
+            a = assess(night, crop, key, rule)
+            m = build_message(a, crop, lang)
+            body = alert_response(
+                alert_id=f"demo-ganganagar-2026-01-13-{key}-{lang}", place=place, night_of=NIGHT,
+                forecast_source=SOURCE, night=night, a=a, crop=crop, rule=rule,
+                message=message_json(m), observed=OBSERVED,
+                delivery={"channel": "demo", "status": "demo" if m else "no_message"})
+            body.pop("rule")
+            stages[key] = body
+        langs[lang] = {"stages": stages}
     rules = {"max_cloud_cover_pct": rule.max_cloud_cover_pct,
              "max_wind_speed_kmh": rule.max_wind_speed_kmh, "air_margin_c": rule.air_margin_c}
-    OUT.write_text(json.dumps({"rule": rules, "stages": stages}, ensure_ascii=False, indent=2) + "\n",
+    OUT.write_text(json.dumps({"rule": rules, "langs": langs}, ensure_ascii=False, indent=2) + "\n",
                    encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}: " +
-          ", ".join(f"{k}={v['assessment']['level']}" for k, v in stages.items()))
+          ", ".join(f"{k}={v['assessment']['level']}" for k, v in langs["en"]["stages"].items()))
 
 
 if __name__ == "__main__":

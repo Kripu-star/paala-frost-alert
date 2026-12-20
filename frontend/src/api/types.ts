@@ -1,6 +1,7 @@
 export type Stage = "vegetative" | "flowering" | "pod";
 export type Level = "alert" | "watch" | "none";
 export type ReplyChoice = "done" | "not_done";
+export type Lang = "hi" | "en";
 
 export interface HourlyPoint {
   time: string;
@@ -64,7 +65,7 @@ export interface Replay {
   assessment: Assessment;
   why: string;
   message: Message | null;
-  delivery: { channel: "demo" | "whatsapp"; status: string };
+  delivery: { channel: "demo" | "whatsapp" | "voice"; status: string };
   observed: Observed | null;
   rule: RuleParams;
 }
