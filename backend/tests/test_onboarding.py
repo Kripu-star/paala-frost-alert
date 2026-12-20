@@ -116,6 +116,25 @@ def test_change_crop_goes_through_stage(config):
     assert f["stage"] == "pod" and f["step"] == "done"
 
 
+def test_commands_work_mid_question(config):
+    stuck = {**DONE, "step": "crop"}  # e.g. left half-way through a change
+    f, out, _ = step(config, stuck, msg("बदलें"))
+    assert f["step"] == "done" and out[0]["interactive"]["type"] == "list"
+    f, out, _ = step(config, stuck, msg("बंद"))
+    assert f["active"] is False and "रोक दी" in body_of(out)
+
+
+def test_change_during_first_setup_repeats_question(config):
+    f, out, _ = step(config, {"phone": PHONE, "step": "location", "lang": "hi"}, msg("बदलें"))
+    assert f["step"] == "location" and out[0]["interactive"]["type"] == "list"
+
+
+def test_unnamed_pin_gets_friendly_place(config):
+    f, _, _ = step(config, {"phone": PHONE, "step": "location", "lang": "hi"},
+                   msg(type_="location", location=(22.5548, 88.3029, "")))
+    assert f["place"] == "📍 आपकी लोकेशन (22.55, 88.30)"
+
+
 @pytest.mark.parametrize("word,field,value", [("बंद", "active", False), ("resume", "active", True)])
 def test_pause_resume(config, word, field, value):
     f2, out, _ = step(config, DONE, msg(word))

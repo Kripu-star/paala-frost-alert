@@ -213,6 +213,25 @@ class Conversation:
             self.ask_lang()
             return None
 
+        # Commands work at every step, so nobody gets stuck half-way through a question.
+        if STOP.match(text):
+            f["active"] = False
+            self.say(self.t("paused"))
+            return None
+        if RESUME.match(text):
+            f["active"] = bool(f.get("subscribed_at"))
+            self.say(self.t("resumed"))
+            return None
+        if CHANGE.match(text):
+            if f.get("subscribed_at"):  # set up before: open the menu
+                f["step"] = "done"
+                f.pop("editing", None)
+                self.ask_menu()
+            else:                       # still in first setup: repeat the current question
+                {"lang": self.ask_lang, "location": self.ask_location, "crop": self.ask_crop,
+                 "stage": self.ask_stage, "time": self.ask_time}.get(step, self.ask_lang)()
+            return None
+
         if step == "lang":
             if choice and choice.startswith("lang_") and choice[5:] in LANGS:
                 f["lang"] = choice[5:]
@@ -229,8 +248,9 @@ class Conversation:
             loc = self.msg.get("location")
             if loc and loc[0] is not None:
                 lat, lon, name = loc
+                pin = self.text("📍 Your location", "📍 आपकी लोकेशन")
                 f.update(lat=str(round(float(lat), 4)), lon=str(round(float(lon), 4)),
-                         place=name or f"{float(lat):.2f}, {float(lon):.2f}")
+                         place=name or f"{pin} ({float(lat):.2f}, {float(lon):.2f})")
             elif choice in DISTRICTS:
                 en, hi, lat, lon = DISTRICTS[choice]
                 f.update(lat=str(lat), lon=str(lon), place=hi if self.lang == "hi" else en)
@@ -290,15 +310,7 @@ class Conversation:
             reply = Reply(choice) if choice in ("done", "not_done") else parse_reply(text)
             self.say(self.t("ack_done" if reply is Reply.DONE else "ack_not_done"))
             return {"reply": reply.value, "via": "button" if choice else "text", "text": text[:500]}
-        if CHANGE.match(text):
-            self.ask_menu()
-        elif STOP.match(text):
-            f["active"] = False
-            self.say(self.t("paused"))
-        elif RESUME.match(text):
-            f["active"] = True
-            self.say(self.t("resumed"))
-        elif text or choice:
+        if text or choice:
             self.say(self.t("help"))
         return None
 
