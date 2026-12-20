@@ -17,12 +17,10 @@ const PIN: Record<Lang, string> = {
   en: "Type your village PIN code, then hash.",
 };
 const DONE: Record<Lang, string> = {
-  hi: "आपका पंजीकरण हो गया। आपका पाला नंबर है:",
-  en: "You're registered. Your Paala number is:",
+  hi: "आपका पंजीकरण हो गया। आज शाम से पाला की रात से पहले हम आपको फ़ोन करेंगे।",
+  en: "You're registered. From this evening, we call you before a frost night.",
 };
 
-// Illustrative: the real call gives each farmer a random 6-digit ID.
-const DEMO_ID = "482715";
 const DEMO_PIN = "335001";
 
 interface Props {
@@ -76,9 +74,7 @@ export function SignupCall({ stage, lang, onChange }: Props) {
 
         <div className="caption caption-done">
           <p className="caption-said">{DONE[lang]}</p>
-          <p className="paala-id" aria-label={`Paala ID ${DEMO_ID}`}>
-            {DEMO_ID.split("").join(" ")}
-          </p>
+          {lang === "hi" && <p className="caption-sub">{DONE.en}</p>}
         </div>
       </div>
     </div>
