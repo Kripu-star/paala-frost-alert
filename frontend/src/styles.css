@@ -294,3 +294,5 @@ a { color: inherit; text-decoration-thickness: 2px; }
 .channel-tabs .stage-tab strong { font-size: 20px; }
 .wa-step { display: contents; }
 .wa-taps { display: block; margin-top: 6px; font: 400 12px var(--mono); opacity: 0.75; }
+.try-telegram { border: var(--border); box-shadow: 4px 4px 0 var(--ink); background: var(--mint); padding: 12px 16px; margin: 0 0 20px; max-width: 70ch; }
+.try-telegram a { font-weight: 700; }

@@ -15,9 +15,11 @@ build-WebhookFunction:
 	$(package)
 build-D360WebhookFunction:
 	$(package)
+build-TelegramFunction:
+	$(package)
 build-NightlyFunction:
 	$(package)
 build-VoiceFunction:
 	$(package)
 
-.PHONY: build-D360WebhookFunction build-DemoApiFunction build-WebhookFunction build-NightlyFunction build-VoiceFunction
+.PHONY: build-TelegramFunction build-D360WebhookFunction build-DemoApiFunction build-WebhookFunction build-NightlyFunction build-VoiceFunction

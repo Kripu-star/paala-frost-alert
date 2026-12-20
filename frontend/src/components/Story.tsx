@@ -31,6 +31,12 @@ export function Story({ api, stage, onStageChange, lang, onLangChange }: Props) 
   return (
     <div className="story">
       <ChannelTabs channel={channel} onChange={setChannel} />
+      <p className="try-telegram">
+        🧪 <strong>Try the real bot yourself:</strong> open{" "}
+        <a href="https://t.me/PaalaSahayakBot" target="_blank" rel="noreferrer">t.me/PaalaSahayakBot</a> on
+        Telegram, press <em>Start</em> for the same setup chat, or send <code>/demo</code> for a real frost-night
+        alert with the Hindi voice note. (Telegram is our open test line; farmers use the call and WhatsApp.)
+      </p>
       <LangSwitch lang={lang} onChange={onLangChange} />
 
       {channel === "whatsapp" && (

@@ -89,7 +89,7 @@ def handler(event: dict, context=None) -> dict:
         before = farmer
         farmer, outbound, reply = onboarding.handle(farmer, msg, _config(), live_check, now)
         if reply:  # a done / not done answer is data, kept even if the thank-you fails
-            alerts.put_item(Item={"alert_id": f"reply-{msg['id'] or now}", "kind": "reply",
+            alerts.put_item(Item={"alert_id": f"reply-{msg['id'] or now}", "kind": "demo_reply" if reply.get("demo") else "reply",
                                   "created_at": now, "phone": msg["from"], "provider": "360dialog",
                                   **reply})
         sent_all = True
@@ -101,9 +101,9 @@ def handler(event: dict, context=None) -> dict:
                 sent_all = False
                 break
         # Move the conversation on only if the farmer actually saw the next question.
-        if sent_all or before is None:
+        if farmer is not None and (sent_all or before is None):
             farmer["last_msg_id"] = msg["id"]
             subscribers.put_item(Item=farmer)
-        print(json.dumps({"event": "conversation", "step": farmer.get("step"), "type": msg["type"],
+        print(json.dumps({"event": "conversation", "step": (farmer or {}).get("step"), "type": msg["type"],
                           "reply": reply and reply["reply"], "saved": sent_all}))
     return _ok()
