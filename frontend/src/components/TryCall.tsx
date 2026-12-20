@@ -1,4 +1,5 @@
 import { PAALA_NUMBER, displayNumber } from "../config";
+import { CallVideo, HAS_CALL_VIDEO } from "./CallVideo";
 
 const STEPS = [
   { n: "1", title: "Give a missed call", text: "Call the Paala line. It rings once and drops: the call is free." },
@@ -32,11 +33,12 @@ export function TryCall() {
 
         <div className="try-note">
           <strong>Honest catch:</strong> Paala runs on a free Twilio trial, which only calls back phones we have
-          verified. Judging in person? Ask us: adding your number takes a minute. Everyone else can try the
-          same calls, step by step, in the web demo below. The number is in the US for now; a launch would use
-          an Indian missed-call number.
+          verified. Judging in person? Ask us: adding your number takes a minute. Everyone else can{" "}
+          {HAS_CALL_VIDEO ? "watch a real call recorded below, or " : ""}try the same calls, step by step, in
+          the web demo. The number is in the US for now; a launch would use an Indian missed-call number.
         </div>
       </div>
+      <CallVideo />
     </section>
   );
 }
