@@ -172,9 +172,17 @@ def place_call(recipient: Recipient, twiml_url: str, *, config: TwilioConfig | N
     return SendResult("voice", params["To"], resp.get("sid"), resp.get("status"), params)
 
 
+def voice_token_params() -> dict[str, str]:
+    """{"t": token} for every voice URL we hand to Twilio. The trial account doesn't sign
+    its webhook requests, so the voice routes accept this token instead (with an account
+    check). Empty when no token is configured."""
+    token = os.environ.get("VOICE_WEBHOOK_TOKEN", "")
+    return {"t": token} if token else {}
+
+
 def voice_route_url(base: str, path: str, alert_id: str, lang: str, digest: str) -> str:
     """URL of a voice route; the audio is named by its digest, never by a link."""
-    query = urllib.parse.urlencode({"id": alert_id, "lang": lang, "a": digest})
+    query = urllib.parse.urlencode({"id": alert_id, "lang": lang, "a": digest, **voice_token_params()})
     return f"{base.rstrip('/')}{path}?{query}"
 
 

@@ -16,7 +16,8 @@ from pathlib import Path
 
 from services import signup as s
 from services.crops import CropConfig, load_config
-from services.messenger import MessengerError, Recipient, phone_number, place_call
+from services.messenger import (MessengerError, Recipient, phone_number, place_call,
+                                voice_token_params)
 
 IST = timezone(timedelta(hours=5, minutes=30))
 CALLBACK_DELAY_S = 4  # let the farmer's own call end before we ring back
@@ -37,7 +38,7 @@ def _config() -> CropConfig:
 
 
 def _url(base: str, **query: str) -> str:
-    return f"{base}/voice/signup?{urllib.parse.urlencode(query)}"
+    return f"{base}/voice/signup?{urllib.parse.urlencode({**query, **voice_token_params()})}"
 
 
 def _log(event: str, **fields) -> None:

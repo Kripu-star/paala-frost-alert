@@ -131,3 +131,13 @@ def test_unsigned_trial_webhook_needs_url_token_and_our_account(monkeypatch):
     assert vw.handler(ev("wrong", "AC_ours"))["statusCode"] == 403     # bad token
     assert vw.handler(ev("secret-t", "AC_other"))["statusCode"] == 403  # someone else's account
     assert vw.handler(ev("secret-t", "AC_ours"))["statusCode"] == 200 and calls == ["+919800000001"]
+
+
+def test_every_voice_url_carries_the_token(monkeypatch):
+    from handlers import signup_flow
+    from services.messenger import voice_route_url
+    monkeypatch.setenv("VOICE_WEBHOOK_TOKEN", "secret-t")
+    assert "t=secret-t" in voice_route_url("https://x", "/voice/alert", "a1", "hi", "d" * 20)
+    assert "t=secret-t" in signup_flow._url("https://x", step="start")
+    monkeypatch.delenv("VOICE_WEBHOOK_TOKEN")
+    assert "t=" not in signup_flow._url("https://x", step="start")
