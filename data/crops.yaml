@@ -68,17 +68,23 @@ crops:
         # FAO Table 4.5 "Germination" column for white mustard: -4, -6
         tc_warm: -4.0
         tc_cold: -6.0
+        # Approximate days after sowing for Indian mustard in the Rajasthan-Haryana-Punjab
+        # belt (rabi). A design parameter, not a sourced value: varieties differ by a week or
+        # two, and the farmer can correct the stage at any time (D-36).
+        days_after_sowing: [0, 45]
       flowering:
         label: {en: "Flowering", hi: "फूल आना", pa: "ਫੁੱਲ ਪੈਣਾ"}
         # FAO Table 4.5 "Flowering" column for white mustard: -2, -3
         # Most sensitive stage.
         tc_warm: -2.0
         tc_cold: -3.0
+        days_after_sowing: [45, 75]
       pod:
         label: {en: "Pod formation", hi: "फलियाँ बनना", pa: "ਫਲੀਆਂ ਬਣਨਾ"}
         # FAO Table 4.5 "Fruiting" column for white mustard: -3, -4
         tc_warm: -3.0
         tc_cold: -4.0
+        days_after_sowing: [75, 120]
     actions:
       # Wording for the message is generated from these. Bedrock may rephrase
       # them but must not add new practices or doses.

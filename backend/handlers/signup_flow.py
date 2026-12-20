@@ -59,6 +59,13 @@ def _id_taken(table, fid: str) -> bool:
                             Limit=1).get("Items"))
 
 
+def _stage_dates(crop: str, stage: str) -> dict:
+    from services.stage import estimate_sowing
+    today = datetime.now(IST).date()
+    sown = estimate_sowing(_config().crop(crop), stage, today)
+    return {"stage_set_on": today.isoformat(), **({"sown_on": sown.isoformat()} if sown else {})}
+
+
 def save_subscriber(phone: str, crop: str, stage: str, place: s.Place, table=None,
                     twilio_number: str = "") -> str:
     """Create or update the subscriber; a returning farmer keeps their Paala ID."""
@@ -68,6 +75,8 @@ def save_subscriber(phone: str, crop: str, stage: str, place: s.Place, table=Non
     table.put_item(Item={
         **existing,
         "phone": phone, "farmer_id": fid, "crop": crop, "stage": stage, "lang": "hi",
+        # When they said it, and the sowing date it implies, so the stage moves on (D-36).
+        **_stage_dates(crop, stage),
         "lat": str(round(place.lat, 4)), "lon": str(round(place.lon, 4)),
         "place": place.district, "state": place.state, "pin": place.pin,
         "channels": existing.get("channels") or "voice", "active": True,

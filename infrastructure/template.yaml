@@ -225,7 +225,8 @@ Resources:
           TWILIO_SECRET_ARN: !Ref TwilioSecretArn
           PUBLIC_API_URL: !Ref PublicApiUrl
       Policies:
-        - DynamoDBReadPolicy: {TableName: !Ref SubscribersTable}
+        # Read farmers, and write back the stage as it moves on (D-36).
+        - DynamoDBCrudPolicy: {TableName: !Ref SubscribersTable}
         - Statement:
             - Effect: Allow
               Action: [translate:TranslateText]

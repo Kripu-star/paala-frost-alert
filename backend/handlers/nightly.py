@@ -31,6 +31,7 @@ from services.messenger import (  # noqa: E402
 )
 from services import d360, telegram  # noqa: E402
 from services.secrets import load_twilio_env  # noqa: E402
+from services.stage import refresh as refresh_stage  # noqa: E402
 from services.translate import LABEL, MACHINE_LANGS, translate  # noqa: E402
 from services.writer import maybe_reword  # noqa: E402
 
@@ -243,6 +244,50 @@ def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dic
     return record
 
 
+STAGE_NOTE = {
+    "hi": "🌱 आपकी {crop} अब शायद \"{stage}\" की अवस्था में होगी, आज से उसी के हिसाब से जाँच "
+          "करूँगा। गलत हो तो \"बदलें\" लिखें।",
+    "en": "🌱 Your {crop} is probably at the \"{stage}\" stage now, so I'll check for that from "
+          "today. If that's wrong, type \"change\".",
+}
+
+
+def _advance_stage(sub: dict, cfg, now: datetime, subscribers) -> None:
+    """Move the farmer's stage on by days since sowing (D-36); tell text-channel farmers once."""
+    crop = cfg.crop(sub.get("crop", "mustard"))
+    had_estimate = bool(sub.get("sown_on"))
+    stage, moved = refresh_stage(sub, crop, now.date())
+    if not moved and had_estimate:
+        return
+    old = sub.get("stage")
+    sub["stage"] = stage
+    subscribers.update_item(
+        Key={"phone": sub["phone"]},
+        UpdateExpression="SET stage = :s, sown_on = :d",
+        ExpressionAttributeValues={":s": stage, ":d": sub["sown_on"]})
+    if not moved:
+        return
+    print(json.dumps({"event": "stage_advanced", "from": old, "to": stage}))
+    channels = channels_for(sub)
+    if not channels & {"whatsapp", "telegram"}:
+        return  # phone line: no message; another missed call corrects it
+    lang = sub.get("lang", "hi")
+    label = crop.stage(stage).label
+    names = crop.names
+    if lang in ("hi", "en"):
+        note = STAGE_NOTE[lang].format(crop=names[lang] if lang == "hi" else names["en"].lower(),
+                                       stage=label[lang])
+    else:
+        try:
+            note = translate(STAGE_NOTE["en"].format(crop=names["en"].lower(), stage=label["en"]), lang)
+        except Exception:  # noqa: BLE001
+            note = STAGE_NOTE["hi"].format(crop=names["hi"], stage=label["hi"])
+    if "telegram" in channels:
+        telegram.send(d360.text_body(sub["phone"], note))
+    else:
+        _send(sub["phone"], body=note)
+
+
 def handler(event: dict | None = None, context=None) -> dict:
     event = event or {}
     scenario = event.get("scenario")
@@ -266,6 +311,11 @@ def handler(event: dict | None = None, context=None) -> dict:
         if event.get("phone") and sub.get("phone") != event["phone"]:
             continue  # a manual run for one farmer (e.g. a demo replay)
         summary["checked"] += 1
+        if not scenario:  # live runs only: a replay keeps the stage it was asked about
+            try:
+                _advance_stage(sub, cfg, now, subscribers)
+            except Exception as e:  # noqa: BLE001 - never block the frost check
+                print(json.dumps({"event": "stage_refresh_failed", "type": type(e).__name__}))
         try:
             rec = check_subscriber(sub, cfg, scenario, now)
         except Exception as e:  # noqa: BLE001 - one bad subscriber must not stop the rest
