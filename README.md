@@ -1,6 +1,8 @@
 # Paala — frost-night alerts for farmers, by phone call and WhatsApp
 
-> **Status: deployed on AWS (WinterHacks, Dec 17–20, 2026).** Live demo: https://main.d361jlpah1fevq.amplifyapp.com. Anything still marked _planned_ is not built yet.
+[![CI](https://github.com/Kripu-star/paala-frost-alert/actions/workflows/ci.yml/badge.svg)](https://github.com/Kripu-star/paala-frost-alert/actions/workflows/ci.yml)
+
+> **Status: deployed on AWS (WinterHacks, Dec 17–20, 2026).** Live demo: https://main.d361jlpah1fevq.amplifyapp.com · Telegram bot: [t.me/PaalaSahayakBot](https://t.me/PaalaSahayakBot). Everything below is built and running unless it sits under the Roadmap.
 
 **Paala** (पाला, "frost") warns a farmer **the evening before a frost night**: a Hindi **phone call** for any phone, or a **WhatsApp** message with a voice note for smartphones. It says what to do that evening, such as a light irrigation, and records whether they did it with one key press or one tap.
 
@@ -71,7 +73,9 @@ API, if you prefer curl: `curl -X POST https://lqsdlt182a.execute-api.ap-south-1
 |---|---|
 | [FAO, Frost Protection: fundamentals, practice and economics, Vol. 1](https://www.fao.org/4/y7223e/y7223e00.htm) and [Vol. 2](https://www.fao.org/4/y7231e/y7231e00.htm) | Frost physics, radiation frost conditions, minimum-temperature forecasting, critical temperatures, protection methods |
 | [University of Florida FAWN Cold Protection Toolkit](https://fawn.ifas.ufl.edu/tools/coldp) | Reference design: alerts sent at a grower's chosen critical temperature |
-| ICAR and state agricultural university advisories | Crop-specific actions and wording for Indian farmers _(citations added as the crop table is filled)_ |
+| [IMD, Dos and Don'ts for cold wave / ground frost in agriculture](https://mausam.imd.gov.in/mumbai/mcdata/eng_cwave.pdf) | The protective actions in every alert, and the spray doses, copied word for word |
+| [Rajasthan Agriculture Department frost advisory (Jan 2026)](https://firstindianews.com/news/the-agriculture-department-has-issued-an-advisory-for-farmers-in-rajasthan-advising-them-to-protect-their-crops-from-frost) | Confirms the same actions for mustard in Rajasthan this season |
+| [Singh et al. 2021, SKNAU Jobner](https://www.thepharmajournal.com/archives/2021/vol10issue4/PartM/10-4-117-406.pdf) | Field trial in mustard: 58.7% yield loss unprotected vs 10–15% with the advised spray |
 
 **Mustard critical damage temperatures by growth stage** (FAO Table 4.5, values for white mustard, used as the closest listed proxy for Indian mustard):
 
@@ -118,14 +122,14 @@ Everything runs in **Asia Pacific (Mumbai), ap-south-1**, deployed with one SAM 
 | Service | Role | Status |
 |---|---|---|
 | Amazon EventBridge Scheduler | Runs the frost check at 4, 5 and 6 pm IST; each farmer at the hour they chose | Live |
-| AWS Lambda | Seven functions: evening frost check, demo API, phone calls and missed-call sign-up, WhatsApp (360dialog and Twilio) and Telegram webhooks | Live |
+| AWS Lambda | Six functions: evening frost check, demo API, phone calls and missed-call sign-up, WhatsApp webhooks (360dialog and Twilio) and the Telegram webhook | Live |
 | Amazon API Gateway (HTTP API) | Demo API and every webhook, throttled to 10 requests/s | Live |
 | Amazon Polly | Hindi voice note (Kajal, neural) | Live |
 | Amazon Translate | Punjabi and Bengali messages, machine translated with a number check | Live |
 | Amazon S3 | Voice notes, private, shared through short-lived signed links | Live |
 | Amazon DynamoDB | Subscribers, every alert decision, farmer replies | Live |
 | AWS Secrets Manager | Twilio, 360dialog and Telegram credentials and webhook tokens, never in the repo | Live |
-| Amazon CloudWatch | Logs for every function, and an alarm when the evening check fails | Live |
+| Amazon CloudWatch | Logs for every function; error alarms on the evening check, the phone line and the WhatsApp conversation | Live |
 | AWS Amplify | Public web demo | Live |
 | Amazon Bedrock | Optional: rewords the opening sentence only. Off while AWS completes account verification ("Operation not allowed"); the alert never depends on it (D-28, D-30) | Wired, off |
 
@@ -150,7 +154,7 @@ The frost engine runs on its own, with no AWS account or WhatsApp. Python 3.12:
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements-dev.txt
-cd backend && ../.venv/bin/python -m pytest -q && cd ..
+cd backend && ../.venv/bin/python -m pytest -q && cd ..   # 171 tests, also run by CI on every push
 .venv/bin/python scripts/replay.py
 ```
 
@@ -158,7 +162,7 @@ cd backend && ../.venv/bin/python -m pytest -q && cd ..
 
 ### Deploy to AWS
 
-Needs the AWS CLI (configured for ap-south-1), SAM CLI and Python 3.12. Twilio settings go into Secrets Manager first, as JSON with the keys from `.env.example`:
+Needs the AWS CLI (configured for ap-south-1), SAM CLI and Python 3.12. All channel credentials (Twilio, 360dialog, Telegram and the webhook tokens) go into one Secrets Manager secret first, as JSON with the keys from `.env.example`:
 
 ```bash
 aws secretsmanager create-secret --region ap-south-1 --name paala/twilio --secret-string file://twilio.json
@@ -198,7 +202,7 @@ The same conversation (`backend/services/onboarding.py`) and alerts run on Teleg
 
 On an alert night the evening check also **calls the farmer**: Twilio rings the phone, plays the Hindi voice note, and the farmer presses **1** (done) or **2** (not done). The key press is stored in DynamoDB like a WhatsApp reply. No smartphone or reading is needed, and it works on a Twilio trial account.
 
-- Code: `place_call()` in `backend/services/messenger.py`; `backend/handlers/voice_webhook.py` serves `POST /voice/alert` (what to play) and `POST /voice/reply` (the key pressed). Both check `X-Twilio-Signature`.
+- Code: `place_call()` in `backend/services/messenger.py`; `backend/handlers/voice_webhook.py` serves `POST /voice/alert` (what to play) and `POST /voice/reply` (the key pressed). Each request must carry a valid `X-Twilio-Signature`, or, because Twilio's trial leaves some webhooks unsigned, the secret token Paala puts in every URL it hands Twilio plus our own account SID.
 - Channels: a subscriber's `channels` field (`"voice"`, `"whatsapp"` or both, comma separated), else the `ALERT_CHANNELS` variable, else both.
 - Trial limits: only verified numbers can be called (Console → Phone Numbers → Verified Caller IDs), India must be allowed (Voice → Settings → Geo permissions), and each call opens with Twilio's trial notice and a key press.
 
@@ -218,9 +222,11 @@ The PIN code is located with India Post (district and state), then OpenStreetMap
 - Set up: in the Twilio console, set the number's **A call comes in** webhook to the stack output `MissedCallUrl` (HTTP POST).
 - Trial limits: Twilio can only call back verified numbers. In production this needs an Indian number from an Indian provider (Exotel, Knowlarity), since farmers won't call or answer a US number.
 
-## WhatsApp integration (Twilio sandbox)
+## WhatsApp providers: 360dialog (live) and Twilio (backup)
 
 > **Status:** live WhatsApp alerts are sent through the **360dialog WhatsApp sandbox** (Meta's Cloud API format, no Meta business account needed): the evening job on AWS Lambda sends the full Hindi alert as text, then the Polly voice note, and the farmer's "हो गया" / "नहीं" reply comes back to a webhook on API Gateway and is stored in DynamoDB. The sandbox reaches only the tester's own number (25 messages), which is why the public web demo runs the same flow without sending. The Twilio path below is also built and tested; Twilio's trial only sends pre-approved templates (`21654`), and our Meta business account was locked (`131031`), so 360dialog is the live provider (D-31).
+
+To set up 360dialog, put the sandbox keys in `.env.local` (one per tester) and run `.venv/bin/python scripts/load_sandbox_keys.py`: it stores them in Secrets Manager, points each key's webhook at the stack's `/webhook/d360` route and restarts the functions that cache the secret.
 
 Paala sends and receives WhatsApp messages through the **Twilio WhatsApp API** (trial sandbox). The code is in `backend/services/messenger.py` (sending, signature check, reply parsing) and `backend/handlers/whatsapp_webhook.py` (inbound webhook).
 
