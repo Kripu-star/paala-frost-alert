@@ -54,7 +54,10 @@ def live_check(farmer: dict):
         night = night_window(parse_hourly(fetch_live(float(farmer["lat"]), float(farmer["lon"]))),
                              night_of, cfg.rule.night_start_hour, cfg.rule.night_end_hour)
         a = assess(night, cfg.crop(farmer["crop"]), farmer["stage"], cfg.rule)
-        return a.level.value, a.min_temp_c, when_phrase(a.min_temp_time, farmer.get("lang", "hi"))
+        lang = farmer.get("lang", "hi")
+        # Time phrases exist in Hindi and English; other languages get English, translated
+        # with the rest of the sentence.
+        return a.level.value, a.min_temp_c, when_phrase(a.min_temp_time, lang if lang in ("hi", "en") else "en")
     except Exception as e:  # noqa: BLE001 - setup must finish even without a forecast
         print(json.dumps({"event": "live_check_failed", "type": type(e).__name__}))
         return None
