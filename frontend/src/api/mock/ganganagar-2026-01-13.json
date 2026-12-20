@@ -1,8 +1,8 @@
 {
   "rule": {
-    "max_cloud_cover_pct": 30.0,
+    "max_cloud_cover_pct": 50.0,
     "max_wind_speed_kmh": 10.0,
-    "air_margin_c": 4.0
+    "air_margin_c": 5.5
   },
   "stages": {
     "vegetative": {
@@ -133,11 +133,11 @@
         "mean_wind_kmh": 2.2,
         "min_dew_point_c": 1.6,
         "critical_c": -4.0,
-        "trigger_c": 0.0,
+        "trigger_c": 1.5,
         "clear_sky": true,
         "calm": true
       },
-      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Above the 0.0 °C warning level for mustard at seedling / vegetative. No alert.",
+      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Above the 1.5 °C warning level for mustard at seedling / vegetative. No alert.",
       "message": null,
       "delivery": {
         "channel": "demo",
@@ -277,11 +277,11 @@
         "mean_wind_kmh": 2.2,
         "min_dew_point_c": 1.6,
         "critical_c": -2.0,
-        "trigger_c": 2.0,
+        "trigger_c": 3.5,
         "clear_sky": true,
         "calm": true
       },
-      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Mustard at flowering is damaged from −2.0 °C; on a clear, calm night the crop runs colder than the air, so Paala warns at 2.0 °C or below.",
+      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Mustard at flowering is damaged from −2.0 °C; on a clear, calm night the crop runs colder than the air, so Paala warns at 3.5 °C or below.",
       "message": {
         "text": "Frost risk tonight for your mustard (flowering). Act this evening.",
         "actions": [
@@ -435,8 +435,8 @@
         }
       ],
       "assessment": {
-        "level": "none",
-        "trigger": null,
+        "level": "alert",
+        "trigger": "radiation",
         "crop": "mustard",
         "stage": "pod",
         "stage_label": "Pod formation",
@@ -446,12 +446,37 @@
         "mean_wind_kmh": 2.2,
         "min_dew_point_c": 1.6,
         "critical_c": -3.0,
-        "trigger_c": 1.0,
+        "trigger_c": 2.5,
         "clear_sky": true,
         "calm": true
       },
-      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Above the 1.0 °C warning level for mustard at pod formation. No alert.",
-      "message": null,
+      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Mustard at pod formation is damaged from −3.0 °C; on a clear, calm night the crop runs colder than the air, so Paala warns at 2.5 °C or below.",
+      "message": {
+        "text": "Frost risk tonight for your mustard (pod formation). Act this evening.",
+        "actions": [
+          {
+            "id": "evening_light_irrigation",
+            "text": "Give a light irrigation in the evening. Moist soil keeps the crop warmer at night.",
+            "source": "imd_cold_wave",
+            "verbatim": false
+          },
+          {
+            "id": "do_not_disturb_soil",
+            "text": "Do not hoe or loosen the soil before a frost night. Loose soil passes less heat up to the crop.",
+            "source": "imd_cold_wave",
+            "verbatim": false
+          },
+          {
+            "id": "mustard_spray",
+            "text": "If you can spray, IMD advises thiourea at 500 ppm (500 g in 1000 litres of water) or dilute sulphuric acid at 0.1% (1 litre in 1000 litres of water). The spray protects for about two weeks.",
+            "source": "imd_cold_wave",
+            "verbatim": true,
+            "safety": "Sulphuric acid burns skin and eyes: always add the acid slowly to water, never water to acid, and wear gloves and eye protection. Confirm with your local KVK or agriculture officer before spraying."
+          }
+        ],
+        "audio_url": null,
+        "generated_by": "config"
+      },
       "delivery": {
         "channel": "demo",
         "status": "demo"
