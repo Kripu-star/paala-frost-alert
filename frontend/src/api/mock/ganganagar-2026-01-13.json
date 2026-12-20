@@ -307,6 +307,7 @@
           }
         ],
         "audio_url": null,
+        "audio_lang": null,
         "generated_by": "config"
       },
       "delivery": {
@@ -477,6 +478,7 @@
           }
         ],
         "audio_url": null,
+        "audio_lang": null,
         "generated_by": "config"
       },
       "delivery": {

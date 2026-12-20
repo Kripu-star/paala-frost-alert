@@ -116,6 +116,8 @@ def _alert(*, place: dict, night_of: date, source: str, night, crop, stage, lang
     message = build_message(a, crop, lang)
     if message:
         message = maybe_reword(message, a.min_temp_c)
+    # The voice note is always Hindi: it is what the farmer hears (D-16, D-30).
+    voice = build_message(a, crop, "hi")
     alert_id = f"demo-{uuid.uuid4().hex[:12]}"
     delivery = {"channel": "demo", "status": "no_message"}
     if message:
@@ -123,7 +125,7 @@ def _alert(*, place: dict, night_of: date, source: str, night, crop, stage, lang
         delivery = {"channel": sent.channel, "status": sent.status}
     body = alert_response(alert_id=alert_id, place=place, night_of=night_of,
                           forecast_source=source, night=night, a=a, crop=crop, rule=cfg.rule,
-                          message=message_json(message, _audio_url(message)),
+                          message=message_json(message, _audio_url(voice)),
                           delivery=delivery, observed=observed)
     if os.environ.get("ALERTS_TABLE"):
         _table().put_item(Item={

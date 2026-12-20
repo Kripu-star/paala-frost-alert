@@ -24,6 +24,7 @@ def message_json(m: AlertMessage | None, audio_url: str | None = None) -> dict |
         "actions": [{"id": a.id, "text": a.text, "source": a.source, "verbatim": a.verbatim,
                      **({"safety": a.safety} if a.safety else {})} for a in m.actions],
         "audio_url": audio_url,
+        "audio_lang": "hi" if audio_url else None,
         "generated_by": m.generated_by,
     }
 
