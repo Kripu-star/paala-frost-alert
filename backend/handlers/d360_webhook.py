@@ -84,7 +84,10 @@ def handler(event: dict, context=None) -> dict:
     now = datetime.now(IST).strftime("%Y-%m-%dT%H:%M")
     for msg in d360.inbound_messages(payload):
         farmer = subscribers.get_item(Key={"phone": msg["from"]}).get("Item")
+        if farmer and msg["id"] and farmer.get("last_msg_id") == msg["id"]:
+            continue  # 360dialog delivered the same message again
         farmer, outbound, reply = onboarding.handle(farmer, msg, _config(), live_check, now)
+        farmer["last_msg_id"] = msg["id"]
         subscribers.put_item(Item=farmer)
         print(json.dumps({"event": "conversation", "step": farmer.get("step"), "type": msg["type"],
                           "reply": reply and reply["reply"]}))

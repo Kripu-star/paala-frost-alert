@@ -113,6 +113,8 @@ def test_d360_inbound_parsing_and_token(monkeypatch):
     assert d360_webhook.handler({**ev, "queryStringParameters": {"t": "wrong"}})["statusCode"] == 403
     assert d360_webhook.handler({**ev, "queryStringParameters": {"t": "secret-token"}})["statusCode"] == 200
     assert any(a.get("reply") == "done" for a in alerts.items.values()) and len(sent) == 1
+    d360_webhook.handler({**ev, "queryStringParameters": {"t": "secret-token"}})  # same message again
+    assert len(sent) == 1
 
 
 def test_d360_button_tap_is_read(monkeypatch):
