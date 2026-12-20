@@ -69,10 +69,15 @@ export function Story({ api, stage, onStageChange, lang, onLangChange }: Props) 
         </p>
         <div className="split">
           <SignupCall stage={stage} lang={lang} onChange={onStageChange} />
-          <p className="aside">
-            No app, no internet, no reading. Any phone can do this. The PIN code tells Paala where your field
-            is, and your 6-digit Paala number is what you quote at the KVK or the shop.
-          </p>
+          <div className="aside">
+            <p>
+              No app, no internet, no reading. Any phone can do this. The PIN code tells Paala where your field
+              is.
+            </p>
+            <p className="fine">
+              Your number stays private: Paala files you under a random ID, not your phone number.
+            </p>
+          </div>
         </div>
       </Chapter>
       )}

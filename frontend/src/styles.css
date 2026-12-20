@@ -201,7 +201,6 @@ a { color: inherit; text-decoration-thickness: 2px; }
 .caption-actions { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; }
 .caption-digits { font: 700 20px var(--mono); letter-spacing: 0.08em; margin: 8px 0 0; }
 .caption-done { background: var(--mint); }
-.paala-id { font: 700 30px var(--mono); letter-spacing: 0.1em; margin: 6px 0 0; }
 
 .keypad { display: grid; gap: 10px; }
 .keypad-reply { grid-template-columns: 1fr 1fr; }
