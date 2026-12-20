@@ -23,8 +23,8 @@ LANGS = ("hi", "en")
 
 LEAD = {
     "en": ("Frost risk tonight for your {crop} ({stage}). The forecast low is "
-           "{temp} around {time}. Act this evening:"),
-    "hi": ("आज रात आपकी {crop} ({stage}) पर पाले का खतरा है। सुबह {time} के आसपास "
+           "{temp} {when}. Act this evening:"),
+    "hi": ("आज रात आपकी {crop} ({stage}) पर पाले का खतरा है। {when} "
            "तापमान {temp} तक गिर सकता है। आज शाम ये करें:"),
 }
 REPLY_PROMPT = {
@@ -64,6 +64,26 @@ class AlertMessage:
         return AlertMessage(self.lang, text, self.actions, generated_by)
 
 
+def when_phrase(t, lang: str) -> str:
+    """When the coldest hour falls, as the farmer reads it in the evening.
+
+    The night runs from evening to morning, so an hour before noon is
+    tomorrow morning and a later hour is tonight.
+    """
+    h = t.hour
+    h12 = h % 12 or 12
+    if h == 0:
+        return {"en": "around midnight", "hi": "आधी रात के आसपास"}[lang]
+    if h < 5:
+        return {"en": f"late tonight around {h12} am",
+                "hi": f"आज देर रात {h12} बजे के आसपास"}[lang]
+    if h < 12:
+        return {"en": f"tomorrow morning around {h12} am",
+                "hi": f"कल सुबह {h12} बजे के आसपास"}[lang]
+    return {"en": f"tonight around {h12} pm",
+            "hi": f"आज रात {h12} बजे के आसपास"}[lang]
+
+
 def format_temp(value: float) -> str:
     return f"{value:.1f}".replace("-", "\u2212") + " °C"
 
@@ -78,7 +98,7 @@ def build_message(a: Assessment, crop: Crop, lang: str = "hi") -> AlertMessage |
     crop_name = crop.names[lang] if lang != "en" else crop.names["en"].lower()
     stage_name = stage.label[lang] if lang != "en" else stage.label["en"].lower()
     lead = LEAD[lang].format(crop=crop_name, stage=stage_name,
-                             temp=format_temp(a.min_temp_c), time=f"{a.min_temp_time:%H:%M}")
+                             temp=format_temp(a.min_temp_c), when=when_phrase(a.min_temp_time, lang))
     actions = tuple(
         ActionText(x.id, x.text[lang], x.source, x.verbatim,
                    x.safety[lang] if x.safety else None)

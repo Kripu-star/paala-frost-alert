@@ -47,7 +47,16 @@ def test_every_enabled_action_has_hindi_and_english(mustard):
 def test_hindi_lead_names_crop_stage_temp_and_time(alert, mustard):
     m = build_message(alert, mustard, "hi")
     assert "सरसों" in m.text and "फूल आना" in m.text
-    assert "1.6 °C" in m.text and "07:00" in m.text
+    assert "1.6 °C" in m.text and "कल सुबह 7 बजे" in m.text
+
+
+def test_coldest_hour_is_said_as_tomorrow_morning_or_tonight():
+    from datetime import datetime
+    from services.messages import when_phrase
+    assert when_phrase(datetime(2026, 1, 14, 7), "en") == "tomorrow morning around 7 am"
+    assert when_phrase(datetime(2026, 1, 14, 0), "en") == "around midnight"
+    assert when_phrase(datetime(2026, 1, 14, 3), "hi") == "आज देर रात 3 बजे के आसपास"
+    assert when_phrase(datetime(2026, 1, 13, 23), "hi") == "आज रात 11 बजे के आसपास"
 
 
 def test_irrigation_comes_first(alert, mustard):
@@ -59,7 +68,7 @@ def test_speech_spells_out_units(alert, mustard):
     assert "डिग्री सेल्सियस" in hi and "°C" not in hi and "%" not in hi
     en = speech_text(build_message(alert, mustard, "en"))
     assert "degrees Celsius" in en and "percent" in en
-    assert "7 बजे" in hi and "07:00" not in hi and "7 o'clock" in en
+    assert "कल सुबह 7 बजे" in hi and "tomorrow morning around 7 am" in en
 
 
 @pytest.mark.parametrize("lang,answer", [("hi", "हो गया"), ("hi", "नहीं"), ("en", "DONE"), ("en", "NOT DONE")])
