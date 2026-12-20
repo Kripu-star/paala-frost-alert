@@ -84,11 +84,15 @@ crops:
       # them but must not add new practices or doses.
       - id: evening_light_irrigation
         source: imd_cold_wave
-        text: {en: "Give a light irrigation in the evening. Moist soil keeps the crop warmer at night."}
+        text:
+          en: "Give a light irrigation in the evening. Moist soil keeps the crop warmer at night."
+          hi: "शाम को हल्की सिंचाई करें। नम मिट्टी रात में फसल को गर्म रखती है।"
         enabled: true
       - id: do_not_disturb_soil
         source: imd_cold_wave
-        text: {en: "Do not hoe or loosen the soil before a frost night. Loose soil passes less heat up to the crop."}
+        text:
+          en: "Do not hoe or loosen the soil before a frost night. Loose soil passes less heat up to the crop."
+          hi: "पाले की रात से पहले निराई-गुड़ाई न करें, मिट्टी को न छेड़ें। भुरभुरी मिट्टी फसल तक कम गर्मी पहुँचाती है।"
         enabled: true
       - id: mustard_spray
         source: imd_cold_wave
@@ -99,6 +103,10 @@ crops:
         # The doses and the safety line must be sent word for word: Bedrock
         # may not change, round or drop them.
         verbatim: true
-        text: {en: "If you can spray, IMD advises thiourea at 500 ppm (500 g in 1000 litres of water) or dilute sulphuric acid at 0.1% (1 litre in 1000 litres of water). The spray protects for about two weeks."}
-        safety: {en: "Sulphuric acid burns skin and eyes: always add the acid slowly to water, never water to acid, and wear gloves and eye protection. Confirm with your local KVK or agriculture officer before spraying."}
+        text:
+          en: "If you can spray, IMD advises thiourea at 500 ppm (500 g in 1000 litres of water) or dilute sulphuric acid at 0.1% (1 litre in 1000 litres of water). The spray protects for about two weeks."
+          hi: "अगर छिड़काव कर सकें, तो मौसम विभाग (IMD) की सलाह है: थायोयूरिया 500 ppm (1000 लीटर पानी में 500 ग्राम) या पतला सल्फ्यूरिक एसिड (गंधक का तेज़ाब) 0.1% (1000 लीटर पानी में 1 लीटर)। यह छिड़काव लगभग दो हफ़्ते तक बचाव करता है।"
+        safety:
+          en: "Sulphuric acid burns skin and eyes: always add the acid slowly to water, never water to acid, and wear gloves and eye protection. Confirm with your local KVK or agriculture officer before spraying."
+          hi: "सल्फ्यूरिक एसिड त्वचा और आँखें जला देता है: एसिड को हमेशा धीरे-धीरे पानी में डालें, पानी को एसिड में कभी नहीं, और दस्ताने व चश्मा पहनें। छिड़काव से पहले अपने नज़दीकी KVK या कृषि अधिकारी से पूछ लें।"
         enabled: true
