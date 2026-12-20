@@ -164,6 +164,14 @@ The web demo works without any of this: with `VITE_API_URL` empty it uses a mock
 
 ---
 
+## Phone call alert (Twilio Voice)
+
+On an alert night the evening check also **calls the farmer**: Twilio rings the phone, plays the Hindi voice note, and the farmer presses **1** (done) or **2** (not done). The key press is stored in DynamoDB like a WhatsApp reply. No smartphone or reading is needed, and it works on a Twilio trial account.
+
+- Code: `place_call()` in `backend/services/messenger.py`; `backend/handlers/voice_webhook.py` serves `POST /voice/alert` (what to play) and `POST /voice/reply` (the key pressed). Both check `X-Twilio-Signature`.
+- Channels: a subscriber's `channels` field (`"voice"`, `"whatsapp"` or both, comma separated), else the `ALERT_CHANNELS` variable, else both.
+- Trial limits: only verified numbers can be called (Console → Phone Numbers → Verified Caller IDs), India must be allowed (Voice → Settings → Geo permissions), and each call opens with Twilio's trial notice and a key press.
+
 ## WhatsApp integration (Twilio sandbox)
 
 > **Status, stated plainly:** the WhatsApp path is built, deployed and tested in code (sending, signed webhook, reply parsing, template fallback), and the evening job runs on AWS. A live send from our Twilio trial account is refused with `21654: ContentSid Required`: Twilio's current trial only sends pre-approved templates, and creating templates needs a paid account. With an upgraded Twilio account (or Meta's Cloud API with an approved Utility template) no code changes are needed, only a template ID in Secrets Manager. The public web demo runs the same flow end to end, including the Hindi voice note.

@@ -33,6 +33,12 @@ REPLY_PROMPT = {
 }
 SIGN_OFF = {"en": "Paala frost alert", "hi": "पाला चेतावनी (Paala)"}
 
+# Spoken at the end of a phone call alert, where the farmer answers on the keypad.
+KEYPAD_PROMPT = {
+    "en": "Press 1 when you have acted. Press 2 if you could not.",
+    "hi": "काम हो जाने पर 1 दबाएं। न हो पाए तो 2 दबाएं।",
+}
+
 HOUR = {"en": "o'clock", "hi": "बजे"}
 
 # What Polly should say instead of symbols it reads badly.
@@ -117,13 +123,15 @@ def whatsapp_text(m: AlertMessage) -> str:
     return "\n".join(lines)
 
 
-def speech_text(m: AlertMessage) -> str:
+def speech_text(m: AlertMessage, prompt: str | None = None) -> str:
+    """The alert as Polly should read it; `prompt` replaces the closing reply line
+    (a phone call asks for a keypress instead of a typed reply)."""
     parts = [m.text]
     for i, act in enumerate(m.actions, 1):
         parts.append(f"{i}. {act.text}")
         if act.safety:
             parts.append(act.safety)
-    parts.append(REPLY_PROMPT[m.lang])
+    parts.append(prompt or REPLY_PROMPT[m.lang])
     text = " ".join(parts)
     # "07:00" is read digit by digit; say "7 बजे" / "7 o'clock" instead.
     text = re.sub(r"\b0?(\d{1,2}):00\b", r"\1 " + HOUR[m.lang], text)

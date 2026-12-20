@@ -99,8 +99,9 @@ def build_params(to: str, from_: str, *, body: str | None = None,
     return params
 
 
-def _post_twilio(cfg: TwilioConfig, params: dict[str, str], timeout: float = 15) -> dict:
-    url = f"{API_BASE}/Accounts/{cfg.account_sid}/Messages.json"
+def _post_twilio(cfg: TwilioConfig, params: dict[str, str], timeout: float = 15,
+                 resource: str = "Messages") -> dict:
+    url = f"{API_BASE}/Accounts/{cfg.account_sid}/{resource}.json"
     data = urllib.parse.urlencode(params).encode("utf-8")
     auth = base64.b64encode(f"{cfg.account_sid}:{cfg.auth_token}".encode()).decode()
     req = urllib.request.Request(url, data=data, method="POST", headers={
@@ -141,6 +142,58 @@ def send_message(recipient: Recipient, *, body: str | None = None,
                           content_sid=content_sid, content_variables=content_variables)
     resp = post(cfg, params)
     return SendResult("whatsapp", params["To"], resp.get("sid"), resp.get("status"), params)
+
+
+# --- Phone calls ---------------------------------------------------------------
+
+def phone_number(phone: str) -> str:
+    """'whatsapp:+9198...' or '+9198...' -> '+9198...' (calls take plain E.164)."""
+    return whatsapp_address(phone)[len(WHATSAPP_PREFIX):]
+
+
+def place_call(recipient: Recipient, twiml_url: str, *, config: TwilioConfig | None = None,
+               post=_post_twilio) -> SendResult:
+    """Ring the farmer; Twilio then fetches `twiml_url` for what to play.
+
+    Only To, From and Url are sent: Twilio trial accounts refuse inline TwiML
+    and most optional call parameters. A demo recipient is never called.
+    """
+    if recipient.is_demo:
+        params = {"To": phone_number(recipient.phone), "From": "+10000000000", "Url": twiml_url}
+        return SendResult("demo", params["To"], None, "demo", params)
+    cfg = config or TwilioConfig.from_env()
+    params = {"To": phone_number(recipient.phone),
+              "From": os.environ.get("TWILIO_VOICE_FROM") or phone_number(cfg.from_number),
+              "Url": twiml_url}
+    resp = post(cfg, params, resource="Calls")
+    return SendResult("voice", params["To"], resp.get("sid"), resp.get("status"), params)
+
+
+def voice_route_url(base: str, path: str, alert_id: str, lang: str, digest: str) -> str:
+    """URL of a voice route; the audio is named by its digest, never by a link."""
+    query = urllib.parse.urlencode({"id": alert_id, "lang": lang, "a": digest})
+    return f"{base.rstrip('/')}{path}?{query}"
+
+
+def voice_twiml(audio_url: str, gather_url: str, retry_prompt: str | None = None) -> str:
+    """Play the voice note, then wait for one key: 1 done, 2 not done."""
+    inner = (f"<Say language=\"hi-IN\" voice=\"Polly.Aditi\">{escape(retry_prompt)}</Say>"
+             if retry_prompt else f"<Play>{escape(audio_url)}</Play>")
+    return ('<?xml version="1.0" encoding="UTF-8"?><Response>'
+            f'<Gather numDigits="1" timeout="10" action="{escape(gather_url, {chr(34): "&quot;"})}" method="POST">'
+            f"{inner}</Gather></Response>")
+
+
+def say_twiml(text: str, lang: str = "hi") -> str:
+    language = "hi-IN" if lang == "hi" else "en-IN"
+    return ('<?xml version="1.0" encoding="UTF-8"?><Response>'
+            f'<Say language="{language}" voice="Polly.Aditi">{escape(text)}</Say>'
+            "<Hangup/></Response>")
+
+
+def parse_digit(digits: str | None) -> Reply:
+    d = (digits or "").strip()[:1]
+    return {"1": Reply.DONE, "2": Reply.NOT_DONE}.get(d, Reply.UNKNOWN)
 
 
 # --- Inbound -----------------------------------------------------------------

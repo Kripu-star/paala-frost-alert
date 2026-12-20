@@ -24,8 +24,10 @@ sys.path.insert(0, str(ROOT))
 from services.crops import load_config  # noqa: E402
 from services.forecast import fetch_live, night_window, parse_hourly  # noqa: E402
 from services.frost_rule import InsufficientData, Level, assess  # noqa: E402
-from services.messages import build_message, speech_text, whatsapp_text  # noqa: E402
-from services.messenger import MessengerError, Recipient, send_message  # noqa: E402
+from services.messages import KEYPAD_PROMPT, build_message, speech_text, whatsapp_text  # noqa: E402
+from services.messenger import (  # noqa: E402
+    MessengerError, Recipient, place_call, send_message, voice_route_url,
+)
 from services.secrets import load_twilio_env  # noqa: E402
 from services.writer import maybe_reword  # noqa: E402
 
@@ -48,17 +50,72 @@ def _tables():
     return db.Table(os.environ["SUBSCRIBERS_TABLE"]), db.Table(os.environ["ALERTS_TABLE"])
 
 
+# Twilio's answers when free text is not allowed and only a template may go:
+# 63016 outside the 24-hour window; 21654 on trial accounts, which send
+# templates only.
+TEMPLATE_ONLY_ERRORS = ("63016", "21654")
+# WhatsApp caps a template body at 1024 characters, variables included.
+TEMPLATE_VAR_MAX = 900
+
+
+def template_variable(text: str) -> str:
+    """The alert as one template variable: WhatsApp refuses newlines and tabs
+    inside a variable, so lines are joined with ' | ' and long text is cut."""
+    parts = [" ".join(line.split()) for line in text.splitlines()]
+    flat = " | ".join(p for p in parts if p)
+    if len(flat) > TEMPLATE_VAR_MAX:
+        flat = flat[:TEMPLATE_VAR_MAX - 1].rstrip() + "…"
+    return flat
+
+
 def _send(phone: str, *, body: str | None = None, media_url: str | None = None) -> dict:
     try:
         r = send_message(Recipient(phone, is_demo=False), body=body, media_url=media_url)
         return {"sid": r.message_sid, "status": r.status}
     except MessengerError as e:
-        # 63016: outside the 24-hour window; only an approved template may be sent.
         sid = os.environ.get("TWILIO_ALERT_CONTENT_SID")
-        if "63016" in str(e) and sid and body:
-            r = send_message(Recipient(phone, is_demo=False), content_sid=sid)
+        if any(code in str(e) for code in TEMPLATE_ONLY_ERRORS) and sid and body:
+            # The template's {{1}} carries the whole alert.
+            try:
+                r = send_message(Recipient(phone, is_demo=False), content_sid=sid,
+                                 content_variables={"1": template_variable(body)})
+            except MessengerError as e2:
+                return {"error": str(e2)[:200], "template": True}
             return {"sid": r.message_sid, "status": r.status, "template": True}
         return {"error": str(e)[:200]}
+
+
+DEFAULT_CHANNELS = "whatsapp,voice"
+
+
+def channels_for(sub: dict) -> set[str]:
+    """Which channels reach this farmer: the subscriber's own `channels`, else
+    ALERT_CHANNELS, else both. A phone call needs no smartphone and no reading."""
+    raw = sub.get("channels") or os.environ.get("ALERT_CHANNELS") or DEFAULT_CHANNELS
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    return {c.strip().lower() for c in raw if c.strip()}
+
+
+def _call(phone: str, m, lang: str, alert_id: str, replay: bool) -> dict:
+    """Ring the farmer and play the alert, ending with 'press 1 / press 2'."""
+    base = os.environ.get("PUBLIC_API_URL")
+    if not (base and os.environ.get("AUDIO_BUCKET")):
+        return {"skipped": "PUBLIC_API_URL or AUDIO_BUCKET not set"}
+    try:
+        from services.voice import audio_key, voice_note_url
+        spoken = speech_text(m, KEYPAD_PROMPT[lang])
+        if replay:
+            spoken = REPLAY_NOTE[lang].strip("[]") + ("। " if lang == "hi" else ". ") + spoken
+        voice_note_url(spoken, lang)  # synthesise once and keep it in S3
+        digest = audio_key(spoken, lang).rsplit("/", 1)[-1].removesuffix(".mp3")
+        r = place_call(Recipient(phone, is_demo=False),
+                       voice_route_url(base, "/voice/alert", alert_id, lang, digest))
+        return {"sid": r.message_sid, "status": r.status}
+    except MessengerError as e:
+        return {"error": str(e)[:200]}
+    except Exception as e:  # noqa: BLE001 - a failed call must not stop the WhatsApp alert
+        return {"error": type(e).__name__}
 
 
 def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dict:
@@ -88,8 +145,17 @@ def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dic
     if scenario:
         text = REPLAY_NOTE[lang] + "\n\n" + text
     record["message"] = text
+    channels = channels_for(sub)
+    if "voice" in channels:
+        record["call_result"] = _call(sub["phone"], m, lang, record["alert_id"], bool(scenario))
+    if "whatsapp" not in channels:
+        return record
     record["text_result"] = _send(sub["phone"], body=text)
-    if os.environ.get("AUDIO_BUCKET") and "error" not in record["text_result"]:
+    # A template means free text was refused, so a voice note (media, not a
+    # template) would be refused too: skip it rather than log a sure failure.
+    if record["text_result"].get("template"):
+        record["voice_result"] = {"skipped": "template only: no media outside the 24-hour window"}
+    elif os.environ.get("AUDIO_BUCKET") and "error" not in record["text_result"]:
         try:
             from services.voice import voice_note_url
             record["voice_result"] = _send(sub["phone"], media_url=voice_note_url(speech_text(m), lang))
@@ -120,6 +186,7 @@ def handler(event: dict | None = None, context=None) -> dict:
             continue
         summary["alerts"] += rec.get("level") == "alert"
         summary["errors"] += "error" in rec.get("text_result", {})
+        summary["errors"] += "error" in rec.get("call_result", {})
         alerts.put_item(Item=json.loads(json.dumps(rec), parse_float=str))
     print(json.dumps({"event": "nightly_done", **summary}))
     return summary
