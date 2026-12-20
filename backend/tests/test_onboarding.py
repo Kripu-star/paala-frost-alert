@@ -204,3 +204,29 @@ def test_demo_tap_mid_setup_changes_nothing(config):
     f2, out, ev = step(config, f, msg(choice="demo_not_done", type_="interactive"))
     assert ev == {"reply": "not_done", "via": "button", "text": "", "demo": True}
     assert f2["step"] == "crop" and "डेमो" in body_of(out)
+
+
+def test_machine_language_summary_is_translated_once(config):
+    seen = []
+
+    def tr(text, lang):
+        seen.append(text)
+        return f"[{lang}] {text}"
+    f = {"phone": PHONE, "step": "done", "lang": "pa", "active": True, "place": "Sri Ganganagar",
+         "crop": "mustard", "stage": "flowering", "alert_hour": 17, "lat": "1", "lon": "2"}
+    f, _, _ = step(config, f, msg(choice="m_time"), tr=tr)
+    seen.clear()
+    _, out, _ = step(config, f, msg(choice="t_17"), tr=tr)
+    body = body_of(out)
+    # crop and stage go in as English words inside the one sentence that is translated
+    assert "Mustard (Flowering)" in body and len([t for t in seen if "Updated" in t]) == 1
+
+
+def test_translated_command_words_work(config):
+    from services.onboarding import CHANGE, RESUME, STOP
+    for w in ("ਬਦਲੋ", "পরিবর্তন", "“change”", "बदलें"):
+        assert CHANGE.match(w), w
+    for w in ("ਰੋਕੋ", "বন্ধ", "বন্ধ করুন", "stop"):
+        assert STOP.match(w), w
+    for w in ("ਸ਼ੁਰੂ", "ਰੈਜ਼ਿਊਮੇ", "শুরু", "পুনরায় শুরু করুন", "resume"):
+        assert RESUME.match(w), w

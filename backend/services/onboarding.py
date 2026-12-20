@@ -111,9 +111,11 @@ T = {
              "मैं पाले की चेतावनी भेजता हूँ। \"बदलें\" = भाषा, जगह, फसल या समय बदलें; \"बंद\" = "
              "रोकें। बाकी सवालों के लिए अपने नज़दीकी KVK से संपर्क करें।"),
 }
-CHANGE = re.compile(r"^\s*(बदलें|बदले|badle|badlo|change|settings|menu|मेनू)\s*$", re.I)
-STOP = re.compile(r"^\s*(बंद|band|stop)\s*$", re.I)
-RESUME = re.compile(r"^\s*(शुरू|shuru|resume)\s*$", re.I)
+# Hindi, English, Punjabi and Bengali words (the machine-translated help text tells
+# Punjabi and Bengali farmers to type the translated word).
+CHANGE = re.compile(r"^\s*[\"“”']?(बदलें|बदले|badle|badlo|change|settings|menu|मेनू|ਬਦਲੋ|ਬਦਲਾਅ|ਤਬਦੀਲੀ|পরিবর্তন|বদলান|বদল)[\"“”']?\s*$", re.I)
+STOP = re.compile(r"^\s*[\"“”']?(बंद|band|stop|ਰੋਕੋ|ਬੰਦ|ਬੰਦ ਕਰੋ|বন্ধ|বন্ধ করুন|থামান|থামুন)[\"“”']?\s*$", re.I)
+RESUME = re.compile(r"^\s*[\"“”']?(शुरू|shuru|resume|ਸ਼ੁਰੂ|ਮੁੜ ਸ਼ੁਰੂ|ਮੁੜ ਸ਼ੁਰੂ ਕਰੋ|ਰੈਜ਼ਿਊਮੇ|ਦੁਬਾਰਾ ਸ਼ੁਰੂ|শুরু|আবার শুরু|পুনরায় শুরু|পুনরায় শুরু করুন)[\"“”']?\s*$", re.I)
 
 LiveCheck = Callable[[dict], "tuple[str, float, str] | None"]  # -> (level, min temp, when phrase)
 Translator = Callable[[str, str], str]
@@ -146,6 +148,15 @@ class Conversation:
 
     def t(self, key: str, **kw) -> str:
         return self.text(*T[key], **kw)
+
+    def part(self, en: str, hi: str, **kw) -> str:
+        """A piece to put inside a bigger sentence: Hindi or English as written, and English
+        for machine-translated languages, so the whole sentence is translated once (a word
+        translated alone and then translated again inside the sentence gets dropped)."""
+        return (hi if self.lang == "hi" else en).format(**kw)
+
+    def tp(self, key: str, **kw) -> str:
+        return self.part(*T[key], **kw)
 
     def label(self, pair) -> str:
         return self.text(*pair)[:20]
@@ -185,9 +196,9 @@ class Conversation:
         crop = self.cfg.crop(self.f["crop"])
         stage = crop.stage(self.f["stage"]).label
         hour = int(self.f.get("alert_hour", DEFAULT_HOUR))
-        return {"crop": self.text(crop.names["en"], crop.names["hi"]),
-                "stage": self.text(stage["en"], stage["hi"]),
-                "place": self.f.get("place", ""), "time": self.text(*HOUR_LABEL[hour])}
+        return {"crop": self.part(crop.names["en"], crop.names["hi"]),
+                "stage": self.part(stage["en"], stage["hi"]),
+                "place": self.f.get("place", ""), "time": self.part(*HOUR_LABEL[hour])}
 
     def finish_edit(self):
         self.f["step"] = "done"
@@ -200,20 +211,20 @@ class Conversation:
         self.f.setdefault("channels", "telegram" if self.phone.startswith("tg:") else "whatsapp")
         check = self.live_check(self.f)
         if check is None:
-            tonight = self.t("tonight_unknown")
+            tonight = self.tp("tonight_unknown")
         else:
             level, temp, when = check
             temp_s = f"{temp:.1f} °C".replace("-", "\u2212")
             if level == "alert":
                 # Give the first action now: setup may happen after the farmer's alert hour.
                 first = self.cfg.crop(self.f["crop"]).enabled_actions()[0].text
-                tonight = self.t("tonight_risk", temp=temp_s, when=when,
-                                 action=self.text(first["en"], first["hi"]))
+                tonight = self.tp("tonight_risk", temp=temp_s, when=when,
+                                  action=self.part(first["en"], first["hi"]))
                 hour = int(self.f.get("alert_hour", DEFAULT_HOUR))
                 if int(self.now[11:13]) < hour:
-                    tonight += "\n" + self.t("full_alert_at", time=self.summary()["time"])
+                    tonight += "\n" + self.tp("full_alert_at", time=self.summary()["time"])
             else:
-                tonight = self.t("tonight_ok", temp=temp_s, when=when)
+                tonight = self.tp("tonight_ok", temp=temp_s, when=when)
         body = self.t("done", tonight=tonight, **self.summary())
         if self.lang in LABEL:
             body = LABEL[self.lang] + "\n" + body
