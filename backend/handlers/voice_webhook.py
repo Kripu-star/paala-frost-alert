@@ -1,13 +1,20 @@
-"""Lambda: Twilio voice call routes for the phone-call alert.
+"""Lambda: Twilio voice call routes.
 
-POST /voice/alert  Twilio fetches this when the farmer picks up: play the
-                   Hindi voice note, then wait for 1 (done) or 2 (not done).
-POST /voice/reply  Twilio posts the key pressed; it is stored like a WhatsApp
-                   reply and the call ends with a thank-you.
+Alert call (placed by the nightly job):
+POST /voice/alert     Twilio fetches this when the farmer picks up: play the
+                      Hindi voice note, then wait for 1 (done) or 2 (not done).
+POST /voice/reply     The key pressed; stored like a WhatsApp reply.
+Both carry ?id=<alert_id>&lang=<hi|en>&a=<audio digest>. The audio is named by
+its digest, never by a URL, so these routes only ever play our own notes.
 
-Both carry ?id=<alert_id>&lang=<hi|en>&a=<audio digest> from the nightly job.
-The audio is named by its digest, never by a URL, so this route only ever
-plays our own voice notes. Every request must carry a valid X-Twilio-Signature.
+Missed-call sign-up:
+POST /voice/incoming  A farmer calls our number. The call is rejected as busy
+                      (so it costs them nothing) and this Lambda invokes itself
+                      asynchronously to call them back a few seconds later.
+POST /voice/signup    The call-back's menu, one step per request:
+                      ?step=start|crop|stage|pin, choices so far in the query.
+
+Every HTTP request must carry a valid X-Twilio-Signature.
 """
 
 from __future__ import annotations
@@ -27,6 +34,8 @@ from services.messenger import (  # noqa: E402
     Reply, is_valid_signature, parse_digit, say_twiml, twiml, voice_route_url, voice_twiml,
 )
 from services.secrets import load_twilio_env  # noqa: E402
+
+from handlers import signup_flow as signup  # noqa: E402
 
 THANKS = {
     Reply.DONE: {"hi": "धन्यवाद। आपका जवाब दर्ज हो गया: काम हो गया।",
@@ -79,6 +88,8 @@ def _store(alert_id: str, params: dict, reply: Reply) -> None:
 
 def handler(event: dict, context=None) -> dict:
     load_twilio_env()
+    if "callback" in event:  # our own async invoke from /voice/incoming
+        return signup.call_back(event["callback"])
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     params = _form(event)
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
@@ -86,14 +97,19 @@ def handler(event: dict, context=None) -> dict:
                                            headers.get("x-twilio-signature")):
         return _xml(403, twiml())
 
+    path = event.get("rawPath") or event.get("path") or ""
     query = event.get("queryStringParameters") or {}
+    if path.endswith("/voice/incoming"):
+        return _xml(200, signup.incoming(params.get("From", "")))
+    if path.endswith("/voice/signup"):
+        return _xml(200, signup.step(api_base(event), query, params))
+
     alert_id, digest = query.get("id", ""), query.get("a", "")
     lang = query.get("lang") if query.get("lang") in KEYPAD_PROMPT else "hi"
     if not DIGEST.fullmatch(digest):
         return _xml(400, twiml())
     base = api_base(event)
     reply_url = voice_route_url(base, "/voice/reply", alert_id, lang, digest)
-    path = event.get("rawPath") or event.get("path") or ""
 
     if path.endswith("/voice/alert"):
         from services.voice import presigned_url

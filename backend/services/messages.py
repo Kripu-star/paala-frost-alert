@@ -31,6 +31,12 @@ REPLY_PROMPT = {
     "en": "Reply DONE when you have acted, or NOT DONE if you could not.",
     "hi": "काम हो जाने पर \"हो गया\" लिखें, न हो पाए तो \"नहीं\" लिखें।",
 }
+# Reply buttons (WhatsApp interactive message): a tap instead of free text.
+BUTTONS = {
+    "hi": (("done", "✅ हो गया"), ("not_done", "❌ नहीं हो पाया")),
+    "en": (("done", "✅ Done"), ("not_done", "❌ Could not do it")),
+}
+TAP_PROMPT = {"hi": "काम हो जाने पर नीचे बटन दबाएँ।", "en": "Tap a button below when you have acted."}
 SIGN_OFF = {"en": "Paala frost alert", "hi": "पाला चेतावनी (Paala)"}
 
 # Spoken at the end of a phone call alert, where the farmer answers on the keypad.
@@ -113,13 +119,13 @@ def build_message(a: Assessment, crop: Crop, lang: str = "hi") -> AlertMessage |
     return AlertMessage(lang, lead, actions, "config")
 
 
-def whatsapp_text(m: AlertMessage) -> str:
+def whatsapp_text(m: AlertMessage, buttons: bool = False) -> str:
     lines = [f"❄️ *{SIGN_OFF[m.lang]}*", "", m.text, ""]
     for i, act in enumerate(m.actions, 1):
         lines.append(f"{i}. {act.text}")
         if act.safety:
             lines.append(f"   ⚠️ {act.safety}")
-    lines += ["", REPLY_PROMPT[m.lang]]
+    lines += ["", (TAP_PROMPT if buttons else REPLY_PROMPT)[m.lang]]
     return "\n".join(lines)
 
 
