@@ -8,6 +8,7 @@ import { ObservedCard } from "./ObservedCard";
 import { LangSwitch } from "./LangSwitch";
 import { PhoneCall } from "./PhoneCall";
 import { SignupCall } from "./SignupCall";
+import { Transcript } from "./Transcript";
 import { WhyCard } from "./WhyCard";
 
 interface Props {
@@ -50,8 +51,9 @@ export function Story({ api, stage, onStageChange, lang, onLangChange }: Props) 
               <div className="aside">
                 <p>
                   Paala calls at half past five, while there is still light to water the field. You hear what to
-                  do tonight, and why, in your language.
+                  do tonight, and why, in your language. Press <strong>Answer</strong> to listen.
                 </p>
+                <Transcript replay={state.replay} />
                 <p>
                   The call ends with a question: press 1 if you did it, 2 if you could not. That one key tells
                   us whether the warning turned into action in the field.
