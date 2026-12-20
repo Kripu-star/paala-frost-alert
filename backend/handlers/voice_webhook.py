@@ -20,6 +20,7 @@ Every HTTP request must carry a valid X-Twilio-Signature.
 from __future__ import annotations
 
 import base64
+import hmac
 import json
 import os
 import re
@@ -67,6 +68,17 @@ def api_base(event: dict | None = None) -> str:
     return f"https://{host}"
 
 
+def _valid_url_token(event: dict, params: dict) -> bool:
+    """Twilio's trial "Try out Voice" custom webhook sends no X-Twilio-Signature, so the
+    inbound-call URL carries a secret token (VOICE_WEBHOOK_TOKEN) instead, and the request
+    must come from our own Twilio account. Calls we place ourselves stay signature-checked."""
+    expected = os.environ.get("VOICE_WEBHOOK_TOKEN", "")
+    given = (event.get("queryStringParameters") or {}).get("t", "")
+    account = os.environ.get("TWILIO_ACCOUNT_SID", "")
+    return bool(expected and account and hmac.compare_digest(expected, given)
+                and params.get("AccountSid") == account)
+
+
 def _signed_url(event: dict) -> str:
     path = event.get("rawPath") or event.get("path") or ""
     query = event.get("rawQueryString") or ""
@@ -89,18 +101,26 @@ def _store(alert_id: str, params: dict, reply: Reply) -> None:
 def handler(event: dict, context=None) -> dict:
     load_twilio_env()
     if "callback" in event:  # our own async invoke from /voice/incoming
-        return signup.call_back(event["callback"])
+        return signup.call_back(event["callback"], from_number=event.get("from", ""))
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     params = _form(event)
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
-    if not token or not is_valid_signature(token, _signed_url(event), params,
-                                           headers.get("x-twilio-signature")):
+    if not token or not (is_valid_signature(token, _signed_url(event), params,
+                                            headers.get("x-twilio-signature"))
+                         or _valid_url_token(event, params)):
+        # No secrets here: which URL we checked, whether a signature came, which fields.
+        print(json.dumps({"event": "signature_rejected", "checked_url": _signed_url(event),
+                          "has_signature": bool(headers.get("x-twilio-signature")),
+                          "has_token": bool(token), "fields": sorted(params)[:30],
+                          "account_match": params.get("AccountSid", "")[-4:] == os.environ.get(
+                              "TWILIO_ACCOUNT_SID", "")[-4:],
+                          "host": headers.get("host"), "user_agent": headers.get("user-agent", "")[:60]}))
         return _xml(403, twiml())
 
     path = event.get("rawPath") or event.get("path") or ""
     query = event.get("queryStringParameters") or {}
     if path.endswith("/voice/incoming"):
-        return _xml(200, signup.incoming(params.get("From", "")))
+        return _xml(200, signup.incoming(params.get("From", ""), called=params.get("To", "")))
     if path.endswith("/voice/signup"):
         return _xml(200, signup.step(api_base(event), query, params))
 

@@ -16,7 +16,8 @@ from pathlib import Path
 
 from services import signup as s
 from services.crops import CropConfig, load_config
-from services.messenger import MessengerError, Recipient, phone_number, place_call
+from services.messenger import (MessengerError, Recipient, phone_number, place_call,
+                                voice_token_params)
 
 IST = timezone(timedelta(hours=5, minutes=30))
 CALLBACK_DELAY_S = 4  # let the farmer's own call end before we ring back
@@ -37,7 +38,7 @@ def _config() -> CropConfig:
 
 
 def _url(base: str, **query: str) -> str:
-    return f"{base}/voice/signup?{urllib.parse.urlencode(query)}"
+    return f"{base}/voice/signup?{urllib.parse.urlencode({**query, **voice_token_params()})}"
 
 
 def _log(event: str, **fields) -> None:
@@ -58,7 +59,8 @@ def _id_taken(table, fid: str) -> bool:
                             Limit=1).get("Items"))
 
 
-def save_subscriber(phone: str, crop: str, stage: str, place: s.Place, table=None) -> str:
+def save_subscriber(phone: str, crop: str, stage: str, place: s.Place, table=None,
+                    twilio_number: str = "") -> str:
     """Create or update the subscriber; a returning farmer keeps their Paala ID."""
     table = table or _table()
     existing = table.get_item(Key={"phone": phone}).get("Item") or {}
@@ -69,6 +71,8 @@ def save_subscriber(phone: str, crop: str, stage: str, place: s.Place, table=Non
         "lat": str(round(place.lat, 4)), "lon": str(round(place.lon, 4)),
         "place": place.district, "state": place.state, "pin": place.pin,
         "channels": existing.get("channels") or "voice", "active": True,
+        # The Twilio number that can call this farmer (trial: one assigned number per phone).
+        **({"twilio_number": twilio_number} if twilio_number else {}),
         "source": existing.get("source") or "missed_call",
         "created_at": existing.get("created_at") or datetime.now(IST).strftime("%Y-%m-%dT%H:%M"),
     })
@@ -77,8 +81,8 @@ def save_subscriber(phone: str, crop: str, stage: str, place: s.Place, table=Non
 
 # --- missed call -> call back ------------------------------------------------
 
-def incoming(caller: str, invoke=None) -> str:
-    """Reject the farmer's call as busy and queue the call-back."""
+def incoming(caller: str, invoke=None, called: str = "") -> str:
+    """Reject the farmer's call as busy and queue the call-back, from the number they called."""
     try:
         phone = phone_number(caller)
     except ValueError:
@@ -88,18 +92,19 @@ def incoming(caller: str, invoke=None) -> str:
             import boto3
             invoke = boto3.client("lambda").invoke
         invoke(FunctionName=os.environ["AWS_LAMBDA_FUNCTION_NAME"], InvocationType="Event",
-               Payload=json.dumps({"callback": phone}).encode())
+               Payload=json.dumps({"callback": phone, "from": called}).encode())
         _log("missed_call", queued=True)
     except Exception as e:  # noqa: BLE001 - still decline the call
         _log("missed_call", queued=False, error=type(e).__name__)
     return s.reject_busy()
 
 
-def call_back(phone: str, sleep=time.sleep, call=place_call) -> dict:
+def call_back(phone: str, sleep=time.sleep, call=place_call, from_number: str = "") -> dict:
     sleep(CALLBACK_DELAY_S)
     base = os.environ["PUBLIC_API_URL"].rstrip("/")
     try:
-        r = call(Recipient(phone, is_demo=False), _url(base, step="start"))
+        kw = {"from_number": from_number} if from_number else {}
+        r = call(Recipient(phone, is_demo=False), _url(base, step="start"), **kw)
         _log("signup_call", sid=r.message_sid)
         return {"sid": r.message_sid}
     except MessengerError as e:
@@ -154,7 +159,7 @@ def step(base: str, query: dict, params: dict, lookup=s.lookup_pin, save=save_su
             return s.gather(_url(base, step="pin", crop=crop, stage=stage, attempt="2"),
                             s.PIN_RETRY + " " + s.PIN_PROMPT, digits=6, timeout=15)
         # On the call-back Twilio placed, the farmer is the called party.
-        fid = save(params.get("To", ""), crop, stage, place)
+        fid = save(params.get("To", ""), crop, stage, place, twilio_number=params.get("From", ""))
         _log("signup_done", farmer_id=fid, district=place.district, crop=crop, stage=stage)
         return s.finish(s.done_text(cfg.crop(crop).names["hi"], place, fid))
 

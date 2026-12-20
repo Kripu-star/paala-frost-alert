@@ -189,9 +189,9 @@ On an alert night the evening check also **calls the farmer**: Twilio rings the 
 
 A farmer joins with **one missed call**, no app or internet needed:
 
-1. They call the Paala number. The call is rejected as busy, so it costs them nothing.
+1. They call the Paala number (demo: **+1 737 221 2163**, a Twilio trial number, so only phones verified on our Twilio account get the call-back). The call is rejected as busy, so it costs them nothing.
 2. A few seconds later Paala calls back and asks in Hindi, on the keypad: the crop (only when more than one is configured), its growth stage, and the village **PIN code**.
-3. They hear: "आपका पंजीकरण हो गया… आपका पाला नंबर है 4, 8, 2, 7, 1, 5" ("You're registered… your Paala number is 4, 8, 2, 7, 1, 5"). From that evening on they get the frost-night phone call.
+3. They hear: "आपका पंजीकरण हो गया… आपका पाला नंबर है चार, आठ, दो, सात, एक, पाँच" ("You're registered… your Paala number is 4, 8, 2, 7, 1, 5", read as Hindi number words). From that evening on they get the frost-night phone call.
 
 Each farmer gets a random 6-digit **Paala ID** (`farmer_id`). It isn't derived from the phone number, so farmers can quote it to a KVK or dealer; it's stored on their alert records too. A returning caller keeps their ID and just updates crop, stage and place.
 

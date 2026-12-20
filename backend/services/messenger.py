@@ -152,26 +152,37 @@ def phone_number(phone: str) -> str:
 
 
 def place_call(recipient: Recipient, twiml_url: str, *, config: TwilioConfig | None = None,
-               post=_post_twilio) -> SendResult:
+               post=_post_twilio, from_number: str | None = None) -> SendResult:
     """Ring the farmer; Twilio then fetches `twiml_url` for what to play.
 
     Only To, From and Url are sent: Twilio trial accounts refuse inline TwiML
     and most optional call parameters. A demo recipient is never called.
+    `from_number` overrides the caller ID: on a trial each verified phone has its own
+    assigned Twilio number, and calls must come from that one (error 573003).
     """
     if recipient.is_demo:
         params = {"To": phone_number(recipient.phone), "From": "+10000000000", "Url": twiml_url}
         return SendResult("demo", params["To"], None, "demo", params)
     cfg = config or TwilioConfig.from_env()
     params = {"To": phone_number(recipient.phone),
-              "From": os.environ.get("TWILIO_VOICE_FROM") or phone_number(cfg.from_number),
+              "From": phone_number(from_number) if from_number else
+                      (os.environ.get("TWILIO_VOICE_FROM") or phone_number(cfg.from_number)),
               "Url": twiml_url}
     resp = post(cfg, params, resource="Calls")
     return SendResult("voice", params["To"], resp.get("sid"), resp.get("status"), params)
 
 
+def voice_token_params() -> dict[str, str]:
+    """{"t": token} for every voice URL we hand to Twilio. The trial account doesn't sign
+    its webhook requests, so the voice routes accept this token instead (with an account
+    check). Empty when no token is configured."""
+    token = os.environ.get("VOICE_WEBHOOK_TOKEN", "")
+    return {"t": token} if token else {}
+
+
 def voice_route_url(base: str, path: str, alert_id: str, lang: str, digest: str) -> str:
     """URL of a voice route; the audio is named by its digest, never by a link."""
-    query = urllib.parse.urlencode({"id": alert_id, "lang": lang, "a": digest})
+    query = urllib.parse.urlencode({"id": alert_id, "lang": lang, "a": digest, **voice_token_params()})
     return f"{base.rstrip('/')}{path}?{query}"
 
 

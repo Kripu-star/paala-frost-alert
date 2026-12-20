@@ -145,7 +145,7 @@ def channels_for(sub: dict) -> set[str]:
     return {c.strip().lower() for c in raw if c.strip()}
 
 
-def _call(phone: str, m, lang: str, alert_id: str, replay: bool) -> dict:
+def _call(phone: str, m, lang: str, alert_id: str, replay: bool, from_number: str = "") -> dict:
     """Ring the farmer and play the alert, ending with 'press 1 / press 2'."""
     base = os.environ.get("PUBLIC_API_URL")
     if not (base and os.environ.get("AUDIO_BUCKET")):
@@ -158,7 +158,8 @@ def _call(phone: str, m, lang: str, alert_id: str, replay: bool) -> dict:
         voice_note_url(spoken, lang)  # synthesise once and keep it in S3
         digest = audio_key(spoken, lang).rsplit("/", 1)[-1].removesuffix(".mp3")
         r = place_call(Recipient(phone, is_demo=False),
-                       voice_route_url(base, "/voice/alert", alert_id, lang, digest))
+                       voice_route_url(base, "/voice/alert", alert_id, lang, digest),
+                       **({"from_number": from_number} if from_number else {}))
         return {"sid": r.message_sid, "status": r.status}
     except MessengerError as e:
         return {"error": str(e)[:200]}
@@ -196,7 +197,8 @@ def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dic
     record["message"] = text
     channels = channels_for(sub)
     if "voice" in channels:  # a phone call: no smartphone or reading needed
-        record["call_result"] = _call(sub["phone"], m, m.lang, record["alert_id"], bool(scenario))
+        record["call_result"] = _call(sub["phone"], m, m.lang, record["alert_id"], bool(scenario),
+                                      sub.get("twilio_number", ""))
     if "whatsapp" not in channels:
         return record
     record["text_result"] = _send(sub["phone"], body=text, buttons=buttons if use_buttons else None)
