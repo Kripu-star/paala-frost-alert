@@ -166,7 +166,7 @@ The web demo works without any of this: with `VITE_API_URL` empty it uses a mock
 
 ## WhatsApp integration (Twilio sandbox)
 
-> **Status, stated plainly:** the WhatsApp path is built, deployed and tested in code (sending, signed webhook, reply parsing, template fallback), and the evening job runs on AWS. A live send from our Twilio trial account is refused with `21654: ContentSid Required`: Twilio's current trial only sends pre-approved templates, and creating templates needs a paid account. With an upgraded Twilio account (or Meta's Cloud API with an approved Utility template) no code changes are needed, only a template ID in Secrets Manager. The public web demo runs the same flow end to end, including the Hindi voice note.
+> **Status:** live WhatsApp alerts are sent through the **360dialog WhatsApp sandbox** (Meta's Cloud API format, no Meta business account needed): the evening job on AWS Lambda sends the full Hindi alert as text, then the Polly voice note, and the farmer's "हो गया" / "नहीं" reply comes back to a webhook on API Gateway and is stored in DynamoDB. The sandbox reaches only the tester's own number (25 messages), which is why the public web demo runs the same flow without sending. The Twilio path below is also built and tested; Twilio's trial only sends pre-approved templates (`21654`), and our Meta business account was locked (`131031`), so 360dialog is the live provider (D-31).
 
 Paala sends and receives WhatsApp messages through the **Twilio WhatsApp API** (trial sandbox). The code is in `backend/services/messenger.py` (sending, signature check, reply parsing) and `backend/handlers/whatsapp_webhook.py` (inbound webhook).
 
