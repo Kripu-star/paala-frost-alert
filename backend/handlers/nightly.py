@@ -48,15 +48,37 @@ def _tables():
     return db.Table(os.environ["SUBSCRIBERS_TABLE"]), db.Table(os.environ["ALERTS_TABLE"])
 
 
+# Twilio's answers when free text is not allowed and only a template may go:
+# 63016 outside the 24-hour window; 21654 on trial accounts, which send
+# templates only.
+TEMPLATE_ONLY_ERRORS = ("63016", "21654")
+# WhatsApp caps a template body at 1024 characters, variables included.
+TEMPLATE_VAR_MAX = 900
+
+
+def template_variable(text: str) -> str:
+    """The alert as one template variable: WhatsApp refuses newlines and tabs
+    inside a variable, so lines are joined with ' | ' and long text is cut."""
+    parts = [" ".join(line.split()) for line in text.splitlines()]
+    flat = " | ".join(p for p in parts if p)
+    if len(flat) > TEMPLATE_VAR_MAX:
+        flat = flat[:TEMPLATE_VAR_MAX - 1].rstrip() + "…"
+    return flat
+
+
 def _send(phone: str, *, body: str | None = None, media_url: str | None = None) -> dict:
     try:
         r = send_message(Recipient(phone, is_demo=False), body=body, media_url=media_url)
         return {"sid": r.message_sid, "status": r.status}
     except MessengerError as e:
-        # 63016: outside the 24-hour window; only an approved template may be sent.
         sid = os.environ.get("TWILIO_ALERT_CONTENT_SID")
-        if "63016" in str(e) and sid and body:
-            r = send_message(Recipient(phone, is_demo=False), content_sid=sid)
+        if any(code in str(e) for code in TEMPLATE_ONLY_ERRORS) and sid and body:
+            # The template's {{1}} carries the whole alert.
+            try:
+                r = send_message(Recipient(phone, is_demo=False), content_sid=sid,
+                                 content_variables={"1": template_variable(body)})
+            except MessengerError as e2:
+                return {"error": str(e2)[:200], "template": True}
             return {"sid": r.message_sid, "status": r.status, "template": True}
         return {"error": str(e)[:200]}
 
@@ -89,7 +111,11 @@ def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dic
         text = REPLAY_NOTE[lang] + "\n\n" + text
     record["message"] = text
     record["text_result"] = _send(sub["phone"], body=text)
-    if os.environ.get("AUDIO_BUCKET") and "error" not in record["text_result"]:
+    # A template means free text was refused, so a voice note (media, not a
+    # template) would be refused too: skip it rather than log a sure failure.
+    if record["text_result"].get("template"):
+        record["voice_result"] = {"skipped": "template only: no media outside the 24-hour window"}
+    elif os.environ.get("AUDIO_BUCKET") and "error" not in record["text_result"]:
         try:
             from services.voice import voice_note_url
             record["voice_result"] = _send(sub["phone"], media_url=voice_note_url(speech_text(m), lang))
