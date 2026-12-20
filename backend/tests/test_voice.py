@@ -122,7 +122,7 @@ def test_unsigned_trial_webhook_needs_url_token_and_our_account(monkeypatch):
     monkeypatch.setenv("TWILIO_ACCOUNT_SID", "AC_ours")
     monkeypatch.setenv("VOICE_WEBHOOK_TOKEN", "secret-t")
     calls = []
-    monkeypatch.setattr(vw.signup, "incoming", lambda caller, invoke=None: calls.append(caller) or "<Response/>")
+    monkeypatch.setattr(vw.signup, "incoming", lambda caller, invoke=None, called="": calls.append(caller) or "<Response/>")
     def ev(t, account):
         return {"rawPath": "/voice/incoming", "headers": {"host": "x"},
                 "queryStringParameters": {"t": t} if t else None,

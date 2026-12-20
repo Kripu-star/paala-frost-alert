@@ -134,14 +134,15 @@ def test_bad_stage_key_asks_again():
 def test_pin_saves_and_reads_out_the_id():
     saved = {}
 
-    def save(phone, crop, stage, place):
-        saved.update(phone=phone, crop=crop, stage=stage, district=place.district)
+    def save(phone, crop, stage, place, twilio_number=""):
+        saved.update(phone=phone, crop=crop, stage=stage, district=place.district,
+                     twilio_number=twilio_number)
         return "482715"
     xml = flow.step(BASE, {"step": "pin", "crop": "mustard", "stage": "flowering"},
-                    {"Digits": "335001", "To": "+919523723287"},
+                    {"Digits": "335001", "To": "+919523723287", "From": "+17372212163"},
                     lookup=lambda pin: PLACE, save=save)
     assert saved == {"phone": "+919523723287", "crop": "mustard", "stage": "flowering",
-                     "district": "Ganganagar"}
+                     "district": "Ganganagar", "twilio_number": "+17372212163"}
     assert "4, 8, 2, 7, 1, 5" in xml and "<Hangup/>" in xml
 
 
@@ -163,10 +164,11 @@ def test_tampered_crop_or_stage_ends_the_call():
 def test_incoming_rejects_and_queues_call_back(monkeypatch):
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "paala-dev-voice")
     calls = []
-    xml = flow.incoming("+919523723287", invoke=lambda **kw: calls.append(kw))
+    xml = flow.incoming("+919523723287", invoke=lambda **kw: calls.append(kw), called="+17372212163")
     assert '<Reject reason="busy"/>' in xml
     (kw,) = calls
-    assert kw["InvocationType"] == "Event" and json.loads(kw["Payload"]) == {"callback": "+919523723287"}
+    assert kw["InvocationType"] == "Event"
+    assert json.loads(kw["Payload"]) == {"callback": "+919523723287", "from": "+17372212163"}
 
 
 def test_incoming_still_rejects_if_queueing_fails(monkeypatch):
@@ -192,9 +194,31 @@ def test_call_back_rings_the_signup_menu(monkeypatch):
 def test_lambda_async_event_routes_to_call_back(monkeypatch):
     monkeypatch.delenv("TWILIO_SECRET_ARN", raising=False)
     got = []
-    monkeypatch.setattr(flow, "call_back", lambda phone: got.append(phone) or {"sid": "x"})
-    assert voice_webhook.handler({"callback": "+919523723287"}) == {"sid": "x"}
-    assert got == ["+919523723287"]
+    monkeypatch.setattr(flow, "call_back",
+                        lambda phone, from_number="": got.append((phone, from_number)) or {"sid": "x"})
+    assert voice_webhook.handler({"callback": "+919523723287", "from": "+17372212163"}) == {"sid": "x"}
+    assert got == [("+919523723287", "+17372212163")]
+
+
+def test_call_back_comes_from_the_number_the_farmer_called(monkeypatch):
+    monkeypatch.setenv("PUBLIC_API_URL", BASE)
+    seen = {}
+
+    def call(recipient, url, from_number=None):
+        seen["from"] = from_number
+        return type("R", (), {"message_sid": "CA6"})()
+    flow.call_back("+919523723287", sleep=lambda s: None, call=call, from_number="+17372212163")
+    assert seen["from"] == "+17372212163"
+
+
+def test_place_call_uses_given_caller_id(monkeypatch):
+    from services.messenger import TwilioConfig, Recipient as R, place_call
+    sent = {}
+    cfg = TwilioConfig("AC1", "t", "whatsapp:+17372508034")
+    place_call(R("+919523723287", is_demo=False), "https://x/voice/alert", config=cfg,
+               post=lambda c, p, resource=None: sent.update(p) or {"sid": "CA7"},
+               from_number="+17372212163")
+    assert sent["From"] == "+17372212163"
 
 
 def test_signup_route_checks_signature(monkeypatch):

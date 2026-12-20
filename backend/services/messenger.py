@@ -152,18 +152,21 @@ def phone_number(phone: str) -> str:
 
 
 def place_call(recipient: Recipient, twiml_url: str, *, config: TwilioConfig | None = None,
-               post=_post_twilio) -> SendResult:
+               post=_post_twilio, from_number: str | None = None) -> SendResult:
     """Ring the farmer; Twilio then fetches `twiml_url` for what to play.
 
     Only To, From and Url are sent: Twilio trial accounts refuse inline TwiML
     and most optional call parameters. A demo recipient is never called.
+    `from_number` overrides the caller ID: on a trial each verified phone has its own
+    assigned Twilio number, and calls must come from that one (error 573003).
     """
     if recipient.is_demo:
         params = {"To": phone_number(recipient.phone), "From": "+10000000000", "Url": twiml_url}
         return SendResult("demo", params["To"], None, "demo", params)
     cfg = config or TwilioConfig.from_env()
     params = {"To": phone_number(recipient.phone),
-              "From": os.environ.get("TWILIO_VOICE_FROM") or phone_number(cfg.from_number),
+              "From": phone_number(from_number) if from_number else
+                      (os.environ.get("TWILIO_VOICE_FROM") or phone_number(cfg.from_number)),
               "Url": twiml_url}
     resp = post(cfg, params, resource="Calls")
     return SendResult("voice", params["To"], resp.get("sid"), resp.get("status"), params)

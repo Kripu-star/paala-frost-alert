@@ -101,7 +101,7 @@ def _store(alert_id: str, params: dict, reply: Reply) -> None:
 def handler(event: dict, context=None) -> dict:
     load_twilio_env()
     if "callback" in event:  # our own async invoke from /voice/incoming
-        return signup.call_back(event["callback"])
+        return signup.call_back(event["callback"], from_number=event.get("from", ""))
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     params = _form(event)
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
@@ -120,7 +120,7 @@ def handler(event: dict, context=None) -> dict:
     path = event.get("rawPath") or event.get("path") or ""
     query = event.get("queryStringParameters") or {}
     if path.endswith("/voice/incoming"):
-        return _xml(200, signup.incoming(params.get("From", "")))
+        return _xml(200, signup.incoming(params.get("From", ""), called=params.get("To", "")))
     if path.endswith("/voice/signup"):
         return _xml(200, signup.step(api_base(event), query, params))
 
