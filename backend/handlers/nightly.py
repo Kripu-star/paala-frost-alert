@@ -6,7 +6,8 @@ on WhatsApp (Twilio) followed by the Hindi voice note. Every decision is
 stored in the alerts table, including nights with no alert.
 
 Manual run for a demo: invoke with {"scenario": "ganganagar-2026-01-13"} to
-send the replay of that real night instead of tonight's forecast. The message
+send the replay of that real night instead of tonight's forecast; add
+"phone": "+91..." to send it to one farmer only. The message
 is then clearly marked as a replay.
 """
 
@@ -163,6 +164,8 @@ def handler(event: dict | None = None, context=None) -> dict:
             continue
         if not everyone and int(sub.get("alert_hour", 17)) != int(hour):
             continue
+        if event.get("phone") and sub.get("phone") != event["phone"]:
+            continue  # a manual run for one farmer (e.g. a demo replay)
         summary["checked"] += 1
         try:
             rec = check_subscriber(sub, cfg, scenario, now)
