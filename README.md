@@ -151,10 +151,10 @@ Needs the AWS CLI (configured for ap-south-1), SAM CLI and Python 3.12. Twilio s
 aws secretsmanager create-secret --region ap-south-1 --name paala/twilio --secret-string file://twilio.json
 sam build -t infrastructure/template.yaml
 sam deploy --stack-name paala-dev --region ap-south-1 --resolve-s3 --capabilities CAPABILITY_IAM \
-  --parameter-overrides Stage=dev TwilioSecretArn=<secret ARN>
+  --parameter-overrides Stage=dev TwilioSecretArn=<secret ARN> PublicApiUrl=<ApiUrl output>
 ```
 
-The outputs give `ApiUrl` (set it as `VITE_API_URL` for the web demo) and `WebhookUrl` (paste it into the Twilio sandbox settings). To send yourself the Ganganagar replay on WhatsApp, add your number to the subscribers table, join the sandbox, then:
+On the very first deploy leave `PublicApiUrl` out, then deploy again with the `ApiUrl` output: the call-back URLs for Twilio need it, and the template can't reference its own API there without a circular dependency. The outputs give `ApiUrl` (set it as `VITE_API_URL` for the web demo) and `WebhookUrl` (paste it into the Twilio sandbox settings). To send yourself the Ganganagar replay on WhatsApp, add your number to the subscribers table, join the sandbox, then:
 
 ```bash
 aws lambda invoke --region ap-south-1 --function-name paala-dev-nightly \

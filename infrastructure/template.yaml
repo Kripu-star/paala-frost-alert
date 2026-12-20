@@ -18,6 +18,14 @@ Parameters:
     Type: String
     Default: ""
     Description: Leave empty to use templates only; e.g. apac.amazon.nova-lite-v1:0 to reword with Bedrock.
+  PublicApiUrl:
+    Type: String
+    Default: ""
+    Description: >-
+      This stack's own API base URL (the ApiUrl output), used to build Twilio call-back URLs.
+      A parameter, not a reference to HttpApi, because the API's routes point at the same
+      functions (a reference would be circular). On a first deploy leave it empty, then
+      redeploy with the ApiUrl output.
   AllowOrigin:
     Type: String
     Default: "*"
@@ -163,7 +171,7 @@ Resources:
       Environment:
         Variables:
           TWILIO_SECRET_ARN: !Ref TwilioSecretArn
-          PUBLIC_API_URL: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+          PUBLIC_API_URL: !Ref PublicApiUrl
           SUBSCRIBERS_TABLE: !Ref SubscribersTable
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
@@ -189,7 +197,7 @@ Resources:
         Variables:
           SUBSCRIBERS_TABLE: !Ref SubscribersTable
           TWILIO_SECRET_ARN: !Ref TwilioSecretArn
-          PUBLIC_API_URL: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+          PUBLIC_API_URL: !Ref PublicApiUrl
       Policies:
         - DynamoDBReadPolicy: {TableName: !Ref SubscribersTable}
         - Statement:
