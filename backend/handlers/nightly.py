@@ -28,6 +28,7 @@ from services.messages import BUTTONS, build_message, speech_text, whatsapp_text
 from services.messenger import MessengerError, Recipient, send_message  # noqa: E402
 from services import d360  # noqa: E402
 from services.secrets import load_twilio_env  # noqa: E402
+from services.translate import LABEL, MACHINE_LANGS, translate  # noqa: E402
 from services.writer import maybe_reword  # noqa: E402
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -82,6 +83,31 @@ def _send(phone: str, *, body: str | None = None, media_url: str | None = None,
         return {"error": str(e)[:200]}
 
 
+def _render(a, crop, lang: str, use_buttons: bool, scenario: str | None):
+    """(WhatsApp text, reply buttons, message used for the voice note) in the farmer's language.
+
+    Hindi and English are written by the team; other languages are machine translated
+    from English (D-33) and fall back to Hindi if Amazon Translate changes a number.
+    """
+    if lang in MACHINE_LANGS:
+        try:
+            m = maybe_reword(build_message(a, crop, "en"), a.min_temp_c)
+            body = whatsapp_text(m, buttons=use_buttons)
+            if scenario:
+                body = REPLAY_NOTE["en"] + "\n\n" + body
+            text = LABEL[lang] + "\n" + translate(body, lang)
+            buttons = tuple((i, translate(t, lang)[:20]) for i, t in BUTTONS["en"])
+            return text, buttons, build_message(a, crop, "hi")
+        except Exception as e:  # noqa: BLE001 - fall back to Hindi
+            print(json.dumps({"event": "translation_fallback", "lang": lang, "type": type(e).__name__}))
+            lang = "hi"
+    m = maybe_reword(build_message(a, crop, lang), a.min_temp_c)
+    text = whatsapp_text(m, buttons=use_buttons)
+    if scenario:
+        text = REPLAY_NOTE[lang] + "\n\n" + text
+    return text, BUTTONS[lang], m
+
+
 def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dict:
     crop = cfg.crop(sub.get("crop", "mustard"))
     stage, lang = sub.get("stage", "flowering"), sub.get("lang", "hi")
@@ -104,14 +130,10 @@ def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dic
     record.update(level=a.level.value, min_temp_c=str(a.min_temp_c))
     if a.level is not Level.ALERT:
         return record
-    m = maybe_reword(build_message(a, crop, lang), a.min_temp_c)
     use_buttons = bool(os.environ.get("D360_API_KEY"))
-    text = whatsapp_text(m, buttons=use_buttons)
-    if scenario:
-        text = REPLAY_NOTE[lang] + "\n\n" + text
+    text, buttons, m = _render(a, crop, lang, use_buttons, scenario)
     record["message"] = text
-    record["text_result"] = _send(sub["phone"], body=text,
-                                  buttons=BUTTONS[lang] if use_buttons else None)
+    record["text_result"] = _send(sub["phone"], body=text, buttons=buttons if use_buttons else None)
     if os.environ.get("AUDIO_BUCKET") and "error" not in record["text_result"]:
         try:
             from services.voice import voice_note_url
@@ -130,9 +152,15 @@ def handler(event: dict | None = None, context=None) -> dict:
     cfg = load_config(_data_dir() / "crops.yaml")
     subscribers, alerts = _tables()
     now = datetime.now(IST)
-    summary = {"checked": 0, "alerts": 0, "errors": 0}
+    # The schedule runs every evening hour farmers can choose; each farmer is checked at
+    # their own hour. A manual run with a scenario, or {"all": true}, checks everyone.
+    hour = event.get("hour", now.hour)
+    everyone = bool(scenario or event.get("all"))
+    summary = {"checked": 0, "alerts": 0, "errors": 0, "hour": hour}
     for sub in subscribers.scan().get("Items", []):
         if sub.get("active") is False or sub.get("step", "done") != "done":
+            continue
+        if not everyone and int(sub.get("alert_hour", 17)) != int(hour):
             continue
         summary["checked"] += 1
         try:

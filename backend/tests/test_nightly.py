@@ -137,3 +137,25 @@ def test_d360_falls_back_to_text_if_buttons_refused(monkeypatch, config):
     monkeypatch.setattr(d360, "send", fake)
     rec = nightly.check_subscriber(SUB, config, "ganganagar-2026-01-13", NOW)
     assert sent == ["interactive", "text"] and rec["text_result"]["buttons"] is False
+
+
+def test_punjabi_alert_is_translated_with_hindi_voice(monkeypatch, config):
+    monkeypatch.setattr(nightly, "translate", lambda text, lang: f"[{lang}] {text}")
+    from services.frost_rule import assess
+    import json as _j
+    from datetime import date
+    from services.forecast import night_window, parse_hourly
+    raw = _j.loads((nightly._data_dir() / "scenarios" / "ganganagar-2026-01-13.json").read_text())
+    n = night_window(parse_hourly(raw, "_previous_day1"), date(2026, 1, 13), 18, 8)
+    a = assess(n, config.crop("mustard"), "flowering", config.rule)
+    text, buttons, voice = nightly._render(a, config.crop("mustard"), "pa", True, None)
+    assert text.startswith("(ਮਸ਼ੀਨ ਅਨੁਵਾਦ") and "[pa]" in text and voice.lang == "hi"
+    assert [b[0] for b in buttons] == ["done", "not_done"]
+
+
+def test_translation_failure_falls_back_to_hindi(monkeypatch, config, sent):
+    def boom(text, lang):
+        raise RuntimeError("translate down")
+    monkeypatch.setattr(nightly, "translate", boom)
+    rec = nightly.check_subscriber({**SUB, "lang": "bn"}, config, "ganganagar-2026-01-13", NOW)
+    assert rec["message"].startswith("[डेमो")

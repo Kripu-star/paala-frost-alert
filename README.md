@@ -115,10 +115,11 @@ Everything runs in **Asia Pacific (Mumbai), ap-south-1**, deployed with one SAM 
 
 | Service | Role | Status |
 |---|---|---|
-| Amazon EventBridge Scheduler | Runs the frost check every evening at 17:30 IST | Live |
+| Amazon EventBridge Scheduler | Runs the frost check at 4, 5 and 6 pm IST; each farmer at the hour they chose | Live |
 | AWS Lambda | Evening frost check, WhatsApp webhook, demo API | Live |
 | Amazon API Gateway (HTTP API) | Demo API and Twilio webhook, throttled to 10 requests/s | Live |
 | Amazon Polly | Hindi voice note (Kajal, neural) | Live |
+| Amazon Translate | Punjabi and Bengali messages, machine translated with a number check | Live |
 | Amazon S3 | Voice notes, private, shared through short-lived signed links | Live |
 | Amazon DynamoDB | Subscribers, every alert decision, farmer replies | Live |
 | AWS Secrets Manager | Twilio credentials, never in the repo | Live |
@@ -163,6 +164,18 @@ aws lambda invoke --region ap-south-1 --function-name paala-dev-nightly \
 The web demo works without any of this: with `VITE_API_URL` empty it uses a mock built by the same code (`frontend/scripts/export_mock.py`).
 
 ---
+
+## The WhatsApp conversation
+
+A farmer starts the chat (QR code or `wa.me` link from a KVK poster or extension worker), and Paala sets them up with taps, not typing:
+
+1. **Language:** हिंदी, English, ਪੰਜਾਬੀ or বাংলা (the last two machine translated by Amazon Translate and labelled).
+2. **Field:** share a WhatsApp location pin, or pick a district.
+3. **Crop:** mustard today; wheat and gram are listed as coming.
+4. **Stage:** seedling, flowering or pod formation.
+5. **Alert time:** 4, 5 or 6 pm.
+
+It then answers at once with tonight's frost check for that field. From then on it messages only on risky nights, with reply buttons (✅ हो गया / ❌ नहीं हो पाया) and the Hindi voice note. "बदलें" / "change" opens a menu to change language, location, crop and stage, or time; "बंद" / "stop" pauses. Each farmer is one record in DynamoDB.
 
 ## WhatsApp integration (Twilio sandbox)
 

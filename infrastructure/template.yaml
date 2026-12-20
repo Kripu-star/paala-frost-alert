@@ -139,6 +139,10 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
         - DynamoDBCrudPolicy: {TableName: !Ref SubscribersTable}
+        - Statement:
+            - Effect: Allow
+              Action: [translate:TranslateText]
+              Resource: "*"
         - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
       Events:
         Inbound: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /webhook/d360, Method: POST}}
@@ -156,6 +160,10 @@ Resources:
           TWILIO_SECRET_ARN: !Ref TwilioSecretArn
       Policies:
         - DynamoDBReadPolicy: {TableName: !Ref SubscribersTable}
+        - Statement:
+            - Effect: Allow
+              Action: [translate:TranslateText]
+              Resource: "*"
         - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
         - S3CrudPolicy: {BucketName: !Ref AudioBucket}
         - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
@@ -171,9 +179,9 @@ Resources:
           Type: ScheduleV2
           Properties:
             Name: !Sub paala-${Stage}-evening-check
-            ScheduleExpression: cron(30 17 * * ? *)
+            ScheduleExpression: cron(0 16-18 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
-            Description: Frost check every evening at 17:30 IST
+            Description: Frost check at 16:00, 17:00 and 18:00 IST; each farmer at the hour they chose
 
 Outputs:
   ApiUrl:
