@@ -35,14 +35,16 @@ sources:
     url: "https://www.thepharmajournal.com/archives/2021/vol10issue4/PartM/10-4-117-406.pdf"
 
 rule:
-  # Design parameters (not from a source). Tuned by the backtest.
+  # Design parameters (not from a source). Tuned by the backtest
+  # (docs/BACKTEST.md, D-29): 4 °C for the canopy-air gap plus 1.5 °C because
+  # the day-ahead forecast ran about 1.2 °C too warm on the cold nights.
   # The forecast gives 2 m air temperature; flowers and pods exposed to a
   # clear sky run colder than that (fao_tissue_colder), so the alert fires at
   # an air temperature above tc_warm by this margin.
-  air_margin_c: 4.0
+  air_margin_c: 5.5
   # Radiation-frost conditions (fao_radiation_frost), as numbers we chose.
   # Averaged over the night window below.
-  max_cloud_cover_pct: 30
+  max_cloud_cover_pct: 50
   max_wind_speed_kmh: 10
   # Hours checked each night, local time (IST). Minimum usually falls near sunrise.
   night_start_hour: 18

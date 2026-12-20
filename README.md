@@ -77,7 +77,7 @@ Our WhatsApp number is a Twilio trial sandbox: a phone only receives messages af
 | Flowering (most sensitive) | −2 to −3 | −2 |
 | Pod formation | −3 to −4 | −3 |
 
-Flowers and pods under a clear sky run colder than the 2 m air temperature a forecast gives, so FAO advises starting protection at a higher air temperature than these tables. Paala adds a safety margin (a design parameter, tuned by the backtest). Protective actions come from the [IMD guide for cold wave and ground frost in agriculture](https://mausam.imd.gov.in/mumbai/mcdata/eng_cwave.pdf). The full configuration, with a source for every value, is in [`data/crops.yaml`](data/crops.yaml).
+Flowers and pods under a clear sky run colder than the 2 m air temperature a forecast gives, so FAO advises starting protection at a higher air temperature than these tables. Paala adds a safety margin of 5.5 °C, a design parameter tuned by the backtest below, so for flowering mustard it warns when the forecast night minimum is 3.5 °C or lower on a clear, calm night. Protective actions come from the [IMD guide for cold wave and ground frost in agriculture](https://mausam.imd.gov.in/mumbai/mcdata/eng_cwave.pdf). The full configuration, with a source for every value, is in [`data/crops.yaml`](data/crops.yaml).
 
 ---
 
@@ -89,9 +89,21 @@ Flowers and pods under a clear sky run colder than the 2 m air temperature a for
 | What the forecast said the day before (replay and backtest) | Open-Meteo Previous Runs API, model `ecmwf_ifs025`, `*_previous_day1` variables | Archive starts Dec 2024. Temperature, dew point, cloud and wind are available; soil temperature is empty |
 | What actually happened | [Meteostat](https://meteostat.net) station daily minimums (bulk files) | Ganganagar 42123, Amritsar 42071, Ludhiana 42099, Patiala 42101, and others. ERA5 reanalysis is not used as ground truth: it reads 1.3–2.6 °C too warm on cold nights at these stations |
 
-### Backtest _(planned)_
+### Backtest: two real winters, four stations
 
-For every winter night in the archive window, compare **what the forecast said the day before** with **what the station recorded**. Report frost nights caught, missed, and false alarms. Only nights with a station reading are counted. The chart and numbers go here once computed.
+For every night from 1 Dec to 28 Feb in winters 2024-25 and 2025-26 at Ganganagar, Amritsar, Ludhiana and Patiala (**692 station-nights**), we took the forecast made **the day before**, ran the rule for mustard at flowering, and checked what the station recorded the next morning. A frost-risk night is a station minimum of 2 °C or below (the −2 °C flowering threshold plus the 4 °C that flowers under a clear sky run colder than the air).
+
+| | Count |
+|---|---|
+| Frost-risk nights | **7** |
+| Caught the evening before | **4** (first version of the rule: 1) |
+| Missed | 3 (forecast cloudy or several degrees too warm) |
+| False alarms | 5, every one still a cold night (station 2.1 to 4.2 °C) |
+| Alerts per place per winter | about 1 |
+
+![Forecast vs station minimum](docs/backtest.svg)
+
+**What the backtest changed:** the first rule (margin 4 °C, cloud ≤ 30%) caught only 1 of 7, because the day-ahead forecast ran about 1.2 °C too warm on the coldest nights. The margin is now 5.5 °C and the cloud cap 50%. Two mild winters give only 7 events, and we tuned on them, so treat this as a sanity check rather than a proven skill score. Full table, every night and the tuning grid: [`docs/BACKTEST.md`](docs/BACKTEST.md). Rerun it with `.venv/bin/python scripts/backtest.py`.
 
 ---
 
@@ -176,7 +188,7 @@ TWILIO_WEBHOOK_URL=https://<public-url>/webhook/whatsapp
 - Forecasts cover a grid, not a single field. Low-lying fields can run colder than the forecast.
 - The judge demo never sends to real phone numbers.
 
-A full decision log lives in `docs/DECISIONS.md` _(planned)_.
+A full decision log lives in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ---
 
