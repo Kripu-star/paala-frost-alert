@@ -129,10 +129,13 @@ def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dic
         night_of = now.date()
         points = parse_hourly(fetch_live(float(sub["lat"]), float(sub["lon"]), forecast_days=2))
     night = night_window(points, night_of, cfg.rule.night_start_hour, cfg.rule.night_end_hour)
-    record = {"alert_id": f"{'replay' if scenario else 'live'}-{night_of}-{sub['phone'][-4:]}-{now:%H%M%S}",
+    who = sub.get("farmer_id") or sub["phone"][-4:]
+    record = {"alert_id": f"{'replay' if scenario else 'live'}-{night_of}-{who}-{now:%H%M%S}",
               "created_at": now.strftime("%Y-%m-%dT%H:%M"), "kind": "replay" if scenario else "live",
               "phone": sub["phone"], "place": sub.get("place", ""), "night_of": night_of.isoformat(),
               "crop": crop.key, "stage": stage}
+    if sub.get("farmer_id"):
+        record["farmer_id"] = sub["farmer_id"]
     try:
         a = assess(night, crop, stage, cfg.rule)
     except InsufficientData as e:
