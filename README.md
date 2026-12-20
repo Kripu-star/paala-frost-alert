@@ -4,6 +4,14 @@
 
 > **Status: deployed on AWS (WinterHacks, Dec 17–20, 2026).** Live demo: https://main.d361jlpah1fevq.amplifyapp.com · Telegram bot: [t.me/PaalaSahayakBot](https://t.me/PaalaSahayakBot). Everything below is built and running unless it sits under the Roadmap.
 
+> ### 📞 Can I call Paala or message it on WhatsApp myself?
+> **Not yet, and that is not a broken link.** Both channels are built, deployed and tested end to end on real phones (you can see it in our video), but today they only reach phones we have registered:
+> - **Phone line (+1 737 221 2163):** it runs on a free **Twilio trial**, which only calls back phone numbers verified on our account. If you give it a missed call from another phone, nothing comes back. Production needs an Indian number from an Indian provider (Exotel or Knowlarity).
+> - **WhatsApp:** Meta **locked our new WhatsApp Business account** during setup, so live WhatsApp runs on the **360dialog sandbox**, which only reaches testers who registered their own number (25 messages each). The QR code for farmers goes on the site once Meta approves our business number.
+> - **Try it now, open to everyone:** **[t.me/PaalaSahayakBot](https://t.me/PaalaSahayakBot)** on Telegram runs the very same bot: press **Start** for the setup chat, or send **/demo** for the real alert of 13 January 2026 with the Hindi voice note. The [web demo](https://main.d361jlpah1fevq.amplifyapp.com) replays the call and the WhatsApp chat without needing a phone.
+>
+> Opening up is mostly paperwork: WhatsApp needs only a production number (360dialog or Twilio use the same code, with new keys in Secrets Manager); the phone line needs an Indian number, which means a small adapter for that provider next to the Twilio one.
+
 **Paala** (पाला, "frost") warns a farmer **the evening before a frost night**: a Hindi **phone call** for any phone, or a **WhatsApp** message with a voice note for smartphones. It says what to do that evening, such as a light irrigation, and records whether they did it with one key press or one tap.
 
 The idea in one line: **crop frost alerts in the style of Florida's FAWN freeze alerts, built on the FAO frost manual, adapted for Indian crops, delivered on the phone the farmer already has, in their language.**
