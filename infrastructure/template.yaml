@@ -135,8 +135,10 @@ Resources:
       Environment:
         Variables:
           TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+          SUBSCRIBERS_TABLE: !Ref SubscribersTable
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref SubscribersTable}
         - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
       Events:
         Inbound: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /webhook/d360, Method: POST}}

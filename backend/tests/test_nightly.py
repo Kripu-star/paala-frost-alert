@@ -99,11 +99,20 @@ def test_d360_inbound_parsing_and_token(monkeypatch):
     assert d360.inbound_texts(payload) == [("919800000001", "wamid.9", "हो गया")]
     monkeypatch.setenv("_PAALA_SECRETS_LOADED", "1")
     monkeypatch.setenv("D360_WEBHOOK_TOKEN", "secret-token")
-    monkeypatch.delenv("ALERTS_TABLE", raising=False)
-    monkeypatch.delenv("D360_API_KEY", raising=False)
+
+    class T:
+        def __init__(self): self.items = {}
+        def get_item(self, Key): return {"Item": self.items[Key["phone"]]} if Key.get("phone") in self.items else {}
+        def put_item(self, Item): self.items[Item.get("phone") or Item.get("alert_id")] = Item
+    subs, alerts = T(), T()
+    subs.items["+919800000001"] = {"phone": "+919800000001", "step": "done", "lang": "hi"}
+    monkeypatch.setattr(d360_webhook, "_tables", lambda: (subs, alerts))
+    sent = []
+    monkeypatch.setattr(d360, "send", lambda body, key=None, post=None: sent.append(body))
     ev = {"body": json.dumps(payload)}
     assert d360_webhook.handler({**ev, "queryStringParameters": {"t": "wrong"}})["statusCode"] == 403
     assert d360_webhook.handler({**ev, "queryStringParameters": {"t": "secret-token"}})["statusCode"] == 200
+    assert any(a.get("reply") == "done" for a in alerts.items.values()) and len(sent) == 1
 
 
 def test_d360_button_tap_is_read(monkeypatch):

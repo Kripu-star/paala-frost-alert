@@ -4,6 +4,9 @@ The sandbox speaks Meta's Cloud API message format and needs no Meta business
 account: one key, tied to one recipient (the tester's own number), up to 25
 messages. Free-form text is allowed. Selected when D360_API_KEY is set.
 
+Each tester (farmer) has their own key. D360_KEYS holds them as JSON
+{"+91...": "key", ...}; D360_API_KEY is the default for anyone not listed.
+
 Docs: https://docs.360dialog.com/docs/waba-messaging/sandbox
 """
 
@@ -38,6 +41,12 @@ def _post(path: str, body: dict, key: str, timeout: float = 15) -> dict:
         raise D360Error(f"360dialog unreachable: {e.reason}") from e
 
 
+def key_for(phone: str) -> str:
+    """The sandbox key that can reach this phone."""
+    keys = json.loads(os.environ.get("D360_KEYS") or "{}")
+    return keys.get("+" + _digits(phone)) or os.environ["D360_API_KEY"]
+
+
 def text_body(to: str, text: str) -> dict:
     return {"messaging_product": "whatsapp", "recipient_type": "individual",
             "to": _digits(to), "type": "text", "text": {"body": text}}
@@ -60,9 +69,20 @@ def interactive_body(to: str, text: str, buttons) -> dict:
                                                    for i, t in buttons]}}}
 
 
+def list_body(to: str, text: str, button: str, rows, section: str = "") -> dict:
+    """Text with a pick-one list: rows are (id, title <= 24 chars, description)."""
+    return {"messaging_product": "whatsapp", "recipient_type": "individual",
+            "to": _digits(to), "type": "interactive",
+            "interactive": {"type": "list", "body": {"text": text},
+                            "action": {"button": button, "sections": [{
+                                "title": section or button,
+                                "rows": [{"id": i, "title": t, **({"description": d} if d else {})}
+                                         for i, t, d in rows]}]}}}
+
+
 def send(body: dict, key: str | None = None, post=_post) -> str | None:
-    """Send one message; returns the message id."""
-    key = key or os.environ["D360_API_KEY"]
+    """Send one message; returns the message id. The key defaults to the recipient's."""
+    key = key or key_for(body["to"])
     resp = post("/v1/messages", body, key)
     msgs = resp.get("messages") or [{}]
     return msgs[0].get("id")
@@ -70,6 +90,35 @@ def send(body: dict, key: str | None = None, post=_post) -> str | None:
 
 def set_webhook(url: str, key: str | None = None, post=_post) -> dict:
     return post("/v1/configs/webhook", {"url": url}, key or os.environ["D360_API_KEY"])
+
+
+def inbound_messages(payload: dict) -> list[dict]:
+    """Every inbound message as {from, id, type, text, choice, location}.
+
+    choice is the id of a tapped button or list row; location is (lat, lon, name).
+    """
+    out = []
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            for m in (change.get("value") or {}).get("messages", []) or []:
+                msg = {"from": "+" + _digits(m.get("from") or m.get("from_user_id") or ""),
+                       "id": m.get("id", ""), "type": m.get("type"), "text": "",
+                       "choice": None, "location": None}
+                if m.get("type") == "text":
+                    msg["text"] = (m.get("text") or {}).get("body", "")
+                elif m.get("type") == "interactive":
+                    i = m.get("interactive") or {}
+                    r = i.get("button_reply") or i.get("list_reply") or {}
+                    msg["choice"], msg["text"] = r.get("id"), r.get("title", "")
+                elif m.get("type") == "button":
+                    b = m.get("button") or {}
+                    msg["choice"], msg["text"] = b.get("payload"), b.get("text", "")
+                elif m.get("type") == "location":
+                    loc = m.get("location") or {}
+                    msg["location"] = (loc.get("latitude"), loc.get("longitude"),
+                                       loc.get("name") or loc.get("address") or "")
+                out.append(msg)
+    return out
 
 
 def inbound_replies(payload: dict) -> list[tuple[str, str, str, str | None]]:

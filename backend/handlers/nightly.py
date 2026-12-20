@@ -132,7 +132,7 @@ def handler(event: dict | None = None, context=None) -> dict:
     now = datetime.now(IST)
     summary = {"checked": 0, "alerts": 0, "errors": 0}
     for sub in subscribers.scan().get("Items", []):
-        if sub.get("active") is False:
+        if sub.get("active") is False or sub.get("step", "done") != "done":
             continue
         summary["checked"] += 1
         try:
