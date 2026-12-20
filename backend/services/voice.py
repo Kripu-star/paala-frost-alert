@@ -25,8 +25,14 @@ def voice_note_url(text: str, lang: str, bucket: str | None = None,
     bucket = bucket or os.environ["AUDIO_BUCKET"]
     if polly is None or s3 is None:
         import boto3  # available in the Lambda runtime
+        from botocore.config import Config
+        region = os.environ.get("AWS_REGION", "ap-south-1")
         polly = polly or boto3.client("polly")
-        s3 = s3 or boto3.client("s3")
+        # Regional endpoint: a link signed for ap-south-1 fails on the global s3.amazonaws.com.
+        s3 = s3 or boto3.client("s3", region_name=region,
+                                endpoint_url=f"https://s3.{region}.amazonaws.com",
+                                config=Config(signature_version="s3v4",
+                                              s3={"addressing_style": "virtual"}))
     key = audio_key(text, lang)
     try:
         s3.head_object(Bucket=bucket, Key=key)

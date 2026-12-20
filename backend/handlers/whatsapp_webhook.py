@@ -1,8 +1,7 @@
 """Lambda: Twilio WhatsApp webhook (POST /webhook/whatsapp).
 
-Checks X-Twilio-Signature, reads the farmer's done / not done reply and answers
-with TwiML. Storing the reply in DynamoDB is added with the farms/alerts table;
-until then the reply is logged as one JSON line (CloudWatch).
+Checks X-Twilio-Signature, reads the farmer's done / not done reply, stores it
+in the alerts table (when ALERTS_TABLE is set) and answers with TwiML.
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from services.messenger import Reply, is_valid_signature, parse_reply, twiml  # noqa: E402
+from services.secrets import load_twilio_env  # noqa: E402
 
 ACK = {
     Reply.DONE: "Thank you. Your reply is saved: done.",
@@ -49,7 +49,22 @@ def _public_url(event: dict) -> str:
     return f"https://{headers.get('host', ctx.get('domainName', ''))}{path}"
 
 
+def _store(params: dict, reply: Reply) -> None:
+    if not os.environ.get("ALERTS_TABLE"):
+        return
+    import boto3
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    boto3.resource("dynamodb").Table(os.environ["ALERTS_TABLE"]).put_item(Item={
+        "alert_id": f"reply-{params.get('MessageSid', now.strftime('%Y%m%d%H%M%S'))}",
+        "kind": "reply", "created_at": now.strftime("%Y-%m-%dT%H:%M"),
+        "phone": params.get("From", "").removeprefix("whatsapp:"),
+        "reply": reply.value, "text": (params.get("Body") or "")[:500],
+    })
+
+
 def handler(event: dict, context=None) -> dict:
+    load_twilio_env()
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     params = _form(event)
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
@@ -58,6 +73,7 @@ def handler(event: dict, context=None) -> dict:
         return _xml(403, twiml())
 
     reply = parse_reply(params.get("Body"))
-    print(json.dumps({"event": "whatsapp_reply", "from": params.get("From"),
-                      "message_sid": params.get("MessageSid"), "reply": reply.value}))
+    print(json.dumps({"event": "whatsapp_reply", "message_sid": params.get("MessageSid"),
+                      "reply": reply.value}))
+    _store(params, reply)
     return _xml(200, twiml(ACK[reply]))

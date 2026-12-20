@@ -207,5 +207,13 @@ def test_live_rejects_points_outside_india(api):
     assert _call(api, "GET", "/demo/live", query={"lat": "51.5", "lon": "0.1"})[0] == 400
 
 
+def test_base64_body_is_decoded(api):
+    import base64
+    resp = api.handler({"rawPath": "/demo/replay", "requestContext": {"http": {"method": "POST"}},
+                        "isBase64Encoded": True,
+                        "body": base64.b64encode(b'{"stage": "zzz"}').decode()})
+    assert resp["statusCode"] == 400 and "zzz" in resp["body"]
+
+
 def test_unknown_route_is_404(api):
     assert _call(api, "GET", "/nope")[0] == 404

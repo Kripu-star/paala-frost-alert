@@ -10,6 +10,7 @@ demo recipient (D-14, D-15) and is stored in DynamoDB.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sys
@@ -214,10 +215,13 @@ def handler(event: dict, context=None) -> dict:
         if method == "GET":
             params = event.get("queryStringParameters") or {}
         else:
-            params = json.loads(event.get("body") or "{}")
+            raw = event.get("body") or "{}"
+            if event.get("isBase64Encoded"):
+                raw = base64.b64decode(raw).decode("utf-8")
+            params = json.loads(raw)
             if not isinstance(params, dict):
                 raise ValueError
-    except ValueError:
+    except (ValueError, UnicodeDecodeError):
         return _json(400, {"error": "bad_request", "detail": "Body must be a JSON object"})
     try:
         return _json(200, route(params))

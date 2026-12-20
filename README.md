@@ -109,17 +109,19 @@ For every night from 1 Dec to 28 Feb in winters 2024-25 and 2025-26 at Ganganaga
 
 ## AWS services
 
-| Service | Role |
-|---|---|
-| Amazon EventBridge Scheduler | Daily afternoon trigger |
-| AWS Lambda | Risk job, WhatsApp webhook, demo API |
-| Amazon Bedrock | Writes the advisory text from approved guidance |
-| Amazon Polly | Voice notes |
-| Amazon S3 | Audio files |
-| Amazon DynamoDB | Farms, alerts, replies |
-| AWS Amplify | Public demo site |
-| Amazon API Gateway | Webhook and demo API, with throttling |
-| AWS Secrets Manager / SSM | Twilio auth token (never in the repo) |
+Everything runs in **Asia Pacific (Mumbai), ap-south-1**, deployed with one SAM template ([`infrastructure/template.yaml`](infrastructure/template.yaml)).
+
+| Service | Role | Status |
+|---|---|---|
+| Amazon EventBridge Scheduler | Runs the frost check every evening at 17:30 IST | Live |
+| AWS Lambda | Evening frost check, WhatsApp webhook, demo API | Live |
+| Amazon API Gateway (HTTP API) | Demo API and Twilio webhook, throttled to 10 requests/s | Live |
+| Amazon Polly | Hindi voice note (Kajal, neural) | Live |
+| Amazon S3 | Voice notes, private, shared through short-lived signed links | Live |
+| Amazon DynamoDB | Subscribers, every alert decision, farmer replies | Live |
+| AWS Secrets Manager | Twilio credentials, never in the repo | Live |
+| AWS Amplify | Public web demo | _planned_ |
+| Amazon Bedrock | Optional: rewords the opening sentence only. Off while AWS completes account verification ("Operation not allowed"); the alert never depends on it (D-28, D-30) | Wired, off |
 
 **Cost per farmer per season:** _to be calculated and added._
 
@@ -138,7 +140,25 @@ cd backend && ../.venv/bin/python -m pytest -q && cd ..
 
 `scripts/replay.py` replays the Ganganagar night of Jan 13–14, 2026: it fetches what the forecast said a day ahead, runs the frost rule, and prints the decision, the "why this alert" line, and the station's recorded minimum. Use `--lat --lon --night --station --stage` for other nights.
 
-Deployment steps and a mock mode for the full app will be added here.
+### Deploy to AWS
+
+Needs the AWS CLI (configured for ap-south-1), SAM CLI and Python 3.12. Twilio settings go into Secrets Manager first, as JSON with the keys from `.env.example`:
+
+```bash
+aws secretsmanager create-secret --region ap-south-1 --name paala/twilio --secret-string file://twilio.json
+sam build -t infrastructure/template.yaml
+sam deploy --stack-name paala-dev --region ap-south-1 --resolve-s3 --capabilities CAPABILITY_IAM \
+  --parameter-overrides Stage=dev TwilioSecretArn=<secret ARN>
+```
+
+The outputs give `ApiUrl` (set it as `VITE_API_URL` for the web demo) and `WebhookUrl` (paste it into the Twilio sandbox settings). To send yourself the Ganganagar replay on WhatsApp, add your number to the subscribers table, join the sandbox, then:
+
+```bash
+aws lambda invoke --region ap-south-1 --function-name paala-dev-nightly \
+  --cli-binary-format raw-in-base64-out --payload '{"scenario": "ganganagar-2026-01-13"}' out.json
+```
+
+The web demo works without any of this: with `VITE_API_URL` empty it uses a mock built by the same code (`frontend/scripts/export_mock.py`).
 
 ---
 
