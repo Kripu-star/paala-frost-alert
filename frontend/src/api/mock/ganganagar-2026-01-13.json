@@ -1,0 +1,466 @@
+{
+  "rule": {
+    "max_cloud_cover_pct": 30.0,
+    "max_wind_speed_kmh": 10.0,
+    "air_margin_c": 4.0
+  },
+  "stages": {
+    "vegetative": {
+      "alert_id": "demo-ganganagar-2026-01-13-vegetative",
+      "place": {
+        "name": "Ganganagar, Rajasthan",
+        "lat": 30.0,
+        "lon": 74.0
+      },
+      "night_of": "2026-01-13",
+      "forecast_source": "Open-Meteo Previous Runs, ecmwf_ifs025, previous_day1",
+      "hourly": [
+        {
+          "time": "2026-01-13T18:00",
+          "temp_c": 11.4,
+          "dew_point_c": 7.1,
+          "cloud_pct": 0,
+          "wind_kmh": 3.1
+        },
+        {
+          "time": "2026-01-13T19:00",
+          "temp_c": 9.5,
+          "dew_point_c": 6.4,
+          "cloud_pct": 0,
+          "wind_kmh": 3.4
+        },
+        {
+          "time": "2026-01-13T20:00",
+          "temp_c": 8.0,
+          "dew_point_c": 5.8,
+          "cloud_pct": 0,
+          "wind_kmh": 3.3
+        },
+        {
+          "time": "2026-01-13T21:00",
+          "temp_c": 7.3,
+          "dew_point_c": 5.3,
+          "cloud_pct": 0,
+          "wind_kmh": 2.5
+        },
+        {
+          "time": "2026-01-13T22:00",
+          "temp_c": 7.1,
+          "dew_point_c": 5.1,
+          "cloud_pct": 0,
+          "wind_kmh": 1.5
+        },
+        {
+          "time": "2026-01-13T23:00",
+          "temp_c": 6.8,
+          "dew_point_c": 4.8,
+          "cloud_pct": 0,
+          "wind_kmh": 0.5
+        },
+        {
+          "time": "2026-01-14T00:00",
+          "temp_c": 6.3,
+          "dew_point_c": 4.6,
+          "cloud_pct": 0,
+          "wind_kmh": 0.0
+        },
+        {
+          "time": "2026-01-14T01:00",
+          "temp_c": 5.7,
+          "dew_point_c": 4.5,
+          "cloud_pct": 0,
+          "wind_kmh": 0.7
+        },
+        {
+          "time": "2026-01-14T02:00",
+          "temp_c": 5.1,
+          "dew_point_c": 4.2,
+          "cloud_pct": 0,
+          "wind_kmh": 1.4
+        },
+        {
+          "time": "2026-01-14T03:00",
+          "temp_c": 4.5,
+          "dew_point_c": 3.9,
+          "cloud_pct": 21,
+          "wind_kmh": 1.8
+        },
+        {
+          "time": "2026-01-14T04:00",
+          "temp_c": 4.0,
+          "dew_point_c": 3.9,
+          "cloud_pct": 50,
+          "wind_kmh": 2.2
+        },
+        {
+          "time": "2026-01-14T05:00",
+          "temp_c": 3.5,
+          "dew_point_c": 3.5,
+          "cloud_pct": 74,
+          "wind_kmh": 2.2
+        },
+        {
+          "time": "2026-01-14T06:00",
+          "temp_c": 2.6,
+          "dew_point_c": 2.5,
+          "cloud_pct": 91,
+          "wind_kmh": 2.3
+        },
+        {
+          "time": "2026-01-14T07:00",
+          "temp_c": 1.6,
+          "dew_point_c": 1.6,
+          "cloud_pct": 100,
+          "wind_kmh": 3.5
+        },
+        {
+          "time": "2026-01-14T08:00",
+          "temp_c": 2.1,
+          "dew_point_c": 1.9,
+          "cloud_pct": 100,
+          "wind_kmh": 4.5
+        }
+      ],
+      "assessment": {
+        "level": "none",
+        "trigger": null,
+        "crop": "mustard",
+        "stage": "vegetative",
+        "stage_label": "Seedling / vegetative",
+        "min_temp_c": 1.6,
+        "min_temp_time": "2026-01-14T07:00",
+        "mean_cloud_pct": 29.1,
+        "mean_wind_kmh": 2.2,
+        "min_dew_point_c": 1.6,
+        "critical_c": -4.0,
+        "trigger_c": 0.0,
+        "clear_sky": true,
+        "calm": true
+      },
+      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Above the 0.0 °C warning level for mustard at seedling / vegetative. No alert.",
+      "message": null,
+      "delivery": {
+        "channel": "demo",
+        "status": "demo"
+      },
+      "observed": {
+        "station": "Ganganagar (Meteostat 42123)",
+        "date": "2026-01-14",
+        "min_temp_c": -0.6
+      }
+    },
+    "flowering": {
+      "alert_id": "demo-ganganagar-2026-01-13-flowering",
+      "place": {
+        "name": "Ganganagar, Rajasthan",
+        "lat": 30.0,
+        "lon": 74.0
+      },
+      "night_of": "2026-01-13",
+      "forecast_source": "Open-Meteo Previous Runs, ecmwf_ifs025, previous_day1",
+      "hourly": [
+        {
+          "time": "2026-01-13T18:00",
+          "temp_c": 11.4,
+          "dew_point_c": 7.1,
+          "cloud_pct": 0,
+          "wind_kmh": 3.1
+        },
+        {
+          "time": "2026-01-13T19:00",
+          "temp_c": 9.5,
+          "dew_point_c": 6.4,
+          "cloud_pct": 0,
+          "wind_kmh": 3.4
+        },
+        {
+          "time": "2026-01-13T20:00",
+          "temp_c": 8.0,
+          "dew_point_c": 5.8,
+          "cloud_pct": 0,
+          "wind_kmh": 3.3
+        },
+        {
+          "time": "2026-01-13T21:00",
+          "temp_c": 7.3,
+          "dew_point_c": 5.3,
+          "cloud_pct": 0,
+          "wind_kmh": 2.5
+        },
+        {
+          "time": "2026-01-13T22:00",
+          "temp_c": 7.1,
+          "dew_point_c": 5.1,
+          "cloud_pct": 0,
+          "wind_kmh": 1.5
+        },
+        {
+          "time": "2026-01-13T23:00",
+          "temp_c": 6.8,
+          "dew_point_c": 4.8,
+          "cloud_pct": 0,
+          "wind_kmh": 0.5
+        },
+        {
+          "time": "2026-01-14T00:00",
+          "temp_c": 6.3,
+          "dew_point_c": 4.6,
+          "cloud_pct": 0,
+          "wind_kmh": 0.0
+        },
+        {
+          "time": "2026-01-14T01:00",
+          "temp_c": 5.7,
+          "dew_point_c": 4.5,
+          "cloud_pct": 0,
+          "wind_kmh": 0.7
+        },
+        {
+          "time": "2026-01-14T02:00",
+          "temp_c": 5.1,
+          "dew_point_c": 4.2,
+          "cloud_pct": 0,
+          "wind_kmh": 1.4
+        },
+        {
+          "time": "2026-01-14T03:00",
+          "temp_c": 4.5,
+          "dew_point_c": 3.9,
+          "cloud_pct": 21,
+          "wind_kmh": 1.8
+        },
+        {
+          "time": "2026-01-14T04:00",
+          "temp_c": 4.0,
+          "dew_point_c": 3.9,
+          "cloud_pct": 50,
+          "wind_kmh": 2.2
+        },
+        {
+          "time": "2026-01-14T05:00",
+          "temp_c": 3.5,
+          "dew_point_c": 3.5,
+          "cloud_pct": 74,
+          "wind_kmh": 2.2
+        },
+        {
+          "time": "2026-01-14T06:00",
+          "temp_c": 2.6,
+          "dew_point_c": 2.5,
+          "cloud_pct": 91,
+          "wind_kmh": 2.3
+        },
+        {
+          "time": "2026-01-14T07:00",
+          "temp_c": 1.6,
+          "dew_point_c": 1.6,
+          "cloud_pct": 100,
+          "wind_kmh": 3.5
+        },
+        {
+          "time": "2026-01-14T08:00",
+          "temp_c": 2.1,
+          "dew_point_c": 1.9,
+          "cloud_pct": 100,
+          "wind_kmh": 4.5
+        }
+      ],
+      "assessment": {
+        "level": "alert",
+        "trigger": "radiation",
+        "crop": "mustard",
+        "stage": "flowering",
+        "stage_label": "Flowering",
+        "min_temp_c": 1.6,
+        "min_temp_time": "2026-01-14T07:00",
+        "mean_cloud_pct": 29.1,
+        "mean_wind_kmh": 2.2,
+        "min_dew_point_c": 1.6,
+        "critical_c": -2.0,
+        "trigger_c": 2.0,
+        "clear_sky": true,
+        "calm": true
+      },
+      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Mustard at flowering is damaged from −2.0 °C; on a clear, calm night the crop runs colder than the air, so Paala warns at 2.0 °C or below.",
+      "message": {
+        "text": "Frost risk tonight for your mustard (flowering). Act this evening.",
+        "actions": [
+          {
+            "id": "evening_light_irrigation",
+            "text": "Give a light irrigation in the evening. Moist soil keeps the crop warmer at night.",
+            "source": "imd_cold_wave",
+            "verbatim": false
+          },
+          {
+            "id": "do_not_disturb_soil",
+            "text": "Do not hoe or loosen the soil before a frost night. Loose soil passes less heat up to the crop.",
+            "source": "imd_cold_wave",
+            "verbatim": false
+          },
+          {
+            "id": "mustard_spray",
+            "text": "If you can spray, IMD advises thiourea at 500 ppm (500 g in 1000 litres of water) or dilute sulphuric acid at 0.1% (1 litre in 1000 litres of water). The spray protects for about two weeks.",
+            "source": "imd_cold_wave",
+            "verbatim": true,
+            "safety": "Sulphuric acid burns skin and eyes: always add the acid slowly to water, never water to acid, and wear gloves and eye protection. Confirm with your local KVK or agriculture officer before spraying."
+          }
+        ],
+        "audio_url": null,
+        "generated_by": "config"
+      },
+      "delivery": {
+        "channel": "demo",
+        "status": "demo"
+      },
+      "observed": {
+        "station": "Ganganagar (Meteostat 42123)",
+        "date": "2026-01-14",
+        "min_temp_c": -0.6
+      }
+    },
+    "pod": {
+      "alert_id": "demo-ganganagar-2026-01-13-pod",
+      "place": {
+        "name": "Ganganagar, Rajasthan",
+        "lat": 30.0,
+        "lon": 74.0
+      },
+      "night_of": "2026-01-13",
+      "forecast_source": "Open-Meteo Previous Runs, ecmwf_ifs025, previous_day1",
+      "hourly": [
+        {
+          "time": "2026-01-13T18:00",
+          "temp_c": 11.4,
+          "dew_point_c": 7.1,
+          "cloud_pct": 0,
+          "wind_kmh": 3.1
+        },
+        {
+          "time": "2026-01-13T19:00",
+          "temp_c": 9.5,
+          "dew_point_c": 6.4,
+          "cloud_pct": 0,
+          "wind_kmh": 3.4
+        },
+        {
+          "time": "2026-01-13T20:00",
+          "temp_c": 8.0,
+          "dew_point_c": 5.8,
+          "cloud_pct": 0,
+          "wind_kmh": 3.3
+        },
+        {
+          "time": "2026-01-13T21:00",
+          "temp_c": 7.3,
+          "dew_point_c": 5.3,
+          "cloud_pct": 0,
+          "wind_kmh": 2.5
+        },
+        {
+          "time": "2026-01-13T22:00",
+          "temp_c": 7.1,
+          "dew_point_c": 5.1,
+          "cloud_pct": 0,
+          "wind_kmh": 1.5
+        },
+        {
+          "time": "2026-01-13T23:00",
+          "temp_c": 6.8,
+          "dew_point_c": 4.8,
+          "cloud_pct": 0,
+          "wind_kmh": 0.5
+        },
+        {
+          "time": "2026-01-14T00:00",
+          "temp_c": 6.3,
+          "dew_point_c": 4.6,
+          "cloud_pct": 0,
+          "wind_kmh": 0.0
+        },
+        {
+          "time": "2026-01-14T01:00",
+          "temp_c": 5.7,
+          "dew_point_c": 4.5,
+          "cloud_pct": 0,
+          "wind_kmh": 0.7
+        },
+        {
+          "time": "2026-01-14T02:00",
+          "temp_c": 5.1,
+          "dew_point_c": 4.2,
+          "cloud_pct": 0,
+          "wind_kmh": 1.4
+        },
+        {
+          "time": "2026-01-14T03:00",
+          "temp_c": 4.5,
+          "dew_point_c": 3.9,
+          "cloud_pct": 21,
+          "wind_kmh": 1.8
+        },
+        {
+          "time": "2026-01-14T04:00",
+          "temp_c": 4.0,
+          "dew_point_c": 3.9,
+          "cloud_pct": 50,
+          "wind_kmh": 2.2
+        },
+        {
+          "time": "2026-01-14T05:00",
+          "temp_c": 3.5,
+          "dew_point_c": 3.5,
+          "cloud_pct": 74,
+          "wind_kmh": 2.2
+        },
+        {
+          "time": "2026-01-14T06:00",
+          "temp_c": 2.6,
+          "dew_point_c": 2.5,
+          "cloud_pct": 91,
+          "wind_kmh": 2.3
+        },
+        {
+          "time": "2026-01-14T07:00",
+          "temp_c": 1.6,
+          "dew_point_c": 1.6,
+          "cloud_pct": 100,
+          "wind_kmh": 3.5
+        },
+        {
+          "time": "2026-01-14T08:00",
+          "temp_c": 2.1,
+          "dew_point_c": 1.9,
+          "cloud_pct": 100,
+          "wind_kmh": 4.5
+        }
+      ],
+      "assessment": {
+        "level": "none",
+        "trigger": null,
+        "crop": "mustard",
+        "stage": "pod",
+        "stage_label": "Pod formation",
+        "min_temp_c": 1.6,
+        "min_temp_time": "2026-01-14T07:00",
+        "mean_cloud_pct": 29.1,
+        "mean_wind_kmh": 2.2,
+        "min_dew_point_c": 1.6,
+        "critical_c": -3.0,
+        "trigger_c": 1.0,
+        "clear_sky": true,
+        "calm": true
+      },
+      "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Above the 1.0 °C warning level for mustard at pod formation. No alert.",
+      "message": null,
+      "delivery": {
+        "channel": "demo",
+        "status": "demo"
+      },
+      "observed": {
+        "station": "Ganganagar (Meteostat 42123)",
+        "date": "2026-01-14",
+        "min_temp_c": -0.6
+      }
+    }
+  }
+}
