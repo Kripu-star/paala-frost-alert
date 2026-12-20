@@ -20,6 +20,10 @@ The idea in one line: **crop frost alerts in the style of Florida's FAWN freeze 
 
 ## The problem
 
+![Frost-damaged crop rows: leaves wilted, browned and collapsed after a frost night](docs/img/frost-damage-example.jpg)
+
+_An example of what one frost night does to a field: leaves wilt, brown and collapse by the next morning (this photo shows a potato crop; mustard flowers and pods are hit the same way)._
+
 - On clear, calm, dry winter nights the ground loses heat fast. The crop canopy can drop below freezing even when the 2 m air temperature reads a few degrees above zero.
 - Mustard in the Rajasthan–Punjab–Haryana belt is especially exposed at flowering and pod stage.
 - The fix is cheap if it happens **the same evening**: a light irrigation, not disturbing the soil, or the IMD-advised spray. A warning the next morning is too late.
