@@ -19,20 +19,33 @@ def audio_key(text: str, lang: str) -> str:
     return f"audio/{lang}/{digest}.mp3"
 
 
+def _s3_client():
+    import boto3  # available in the Lambda runtime
+    from botocore.config import Config
+    region = os.environ.get("AWS_REGION", "ap-south-1")
+    # Regional endpoint: a link signed for ap-south-1 fails on the global s3.amazonaws.com.
+    return boto3.client("s3", region_name=region,
+                        endpoint_url=f"https://s3.{region}.amazonaws.com",
+                        config=Config(signature_version="s3v4",
+                                      s3={"addressing_style": "virtual"}))
+
+
+def presigned_url(key: str, bucket: str | None = None, s3=None) -> str:
+    """A fetchable link to an MP3 already in the bucket."""
+    bucket = bucket or os.environ["AUDIO_BUCKET"]
+    s3 = s3 or _s3_client()
+    return s3.generate_presigned_url("get_object", Params={"Bucket": bucket, "Key": key},
+                                     ExpiresIn=URL_SECONDS)
+
+
 def voice_note_url(text: str, lang: str, bucket: str | None = None,
                    polly=None, s3=None) -> str:
     """Presigned URL of the MP3 for `text`, synthesising it on first use."""
     bucket = bucket or os.environ["AUDIO_BUCKET"]
     if polly is None or s3 is None:
         import boto3  # available in the Lambda runtime
-        from botocore.config import Config
-        region = os.environ.get("AWS_REGION", "ap-south-1")
         polly = polly or boto3.client("polly")
-        # Regional endpoint: a link signed for ap-south-1 fails on the global s3.amazonaws.com.
-        s3 = s3 or boto3.client("s3", region_name=region,
-                                endpoint_url=f"https://s3.{region}.amazonaws.com",
-                                config=Config(signature_version="s3v4",
-                                              s3={"addressing_style": "virtual"}))
+        s3 = s3 or _s3_client()
     key = audio_key(text, lang)
     try:
         s3.head_object(Bucket=bucket, Key=key)

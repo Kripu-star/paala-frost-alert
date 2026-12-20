@@ -126,6 +126,24 @@ Resources:
       Events:
         Inbound: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /webhook/whatsapp, Method: POST}}
 
+  VoiceFunction:
+    Type: AWS::Serverless::Function
+    Metadata: {BuildMethod: makefile}
+    Properties:
+      FunctionName: !Sub paala-${Stage}-voice
+      Handler: handlers/voice_webhook.handler
+      Environment:
+        Variables:
+          TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+          PUBLIC_API_URL: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - S3ReadPolicy: {BucketName: !Ref AudioBucket}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
+      Events:
+        Alert: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /voice/alert, Method: POST}}
+        Reply: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /voice/reply, Method: POST}}
+
   NightlyFunction:
     Type: AWS::Serverless::Function
     Metadata: {BuildMethod: makefile}
@@ -137,6 +155,7 @@ Resources:
         Variables:
           SUBSCRIBERS_TABLE: !Ref SubscribersTable
           TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+          PUBLIC_API_URL: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
       Policies:
         - DynamoDBReadPolicy: {TableName: !Ref SubscribersTable}
         - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
