@@ -39,7 +39,7 @@ flowchart LR
 
 1. **Joining.** Any phone: one **missed call**, then Paala calls back with a Hindi keypad menu (crop stage, village PIN code). Smartphone: a **WhatsApp** chat, set up with taps (language, field pin or district, crop, stage, alert time). Each farmer is one record in **DynamoDB**.
 2. **Every evening** **EventBridge Scheduler** runs a **Lambda** at 4, 5 and 6 pm IST; each farmer is checked at the hour they chose. It pulls that field's hourly forecast for the night from **Open-Meteo**.
-3. **The frost decision is made in code, never by AI.** The rule compares the night's forecast minimum, cloud and wind with the crop's critical temperature at its current stage (FAO), with a safety margin tuned by a backtest on two real winters. Crops are configuration, not code.
+3. **The frost decision is made in code, never by AI.** The rule compares the night's forecast minimum, cloud and wind with the crop's critical temperature at its current stage (FAO), with a safety margin tuned by a backtest on two real winters. The stage keeps up with the crop: it moves on by days since an estimated sowing date. Crops are configuration, not code.
 4. **Only on a risky night** Paala builds the message from the IMD cold-wave guidance in `data/crops.yaml`: Hindi and English written by us, doses copied word for word with a safety line; Punjabi and Bengali through **Amazon Translate**, refused if a single number changes.
 5. **Amazon Polly** reads it as a Hindi voice note, kept in **S3**.
 6. Paala reaches the farmer on their channel: a **phone call** (Twilio) that plays the voice note and ends with "press 1 if done, 2 if not", or **WhatsApp** (360dialog) with ✅/❌ buttons and the voice note. **Telegram** runs the same bot as an open test line.
@@ -255,7 +255,7 @@ TWILIO_WEBHOOK_URL=https://<public-url>/webhook/whatsapp
 ## Roadmap
 
 - **Indian phone number** (Exotel or Knowlarity) so any farmer can give a missed call and get calls from a local number; **Meta approval** of a WhatsApp business number so the QR code can go on KVK posters.
-- **Crop stage that keeps up:** ask the sowing date and work out the stage, or check in every two weeks; today the farmer updates it with "बदलें" or another missed call.
+- **Sowing date asked directly** (and per-variety timings) to sharpen the automatic stage, which today is estimated from the stage the farmer reports.
 - **Morning follow-up** after an alert night ("did frost fall, how is the crop?", with a photo option): ground truth from farmers to tune the rule beyond two winters of station data.
 - **Voice questions:** a farmer sends a voice note, Amazon Transcribe (Hindi) turns it into text, the answer comes back as a Polly voice note, with Bedrock once it is enabled.
 - **More crops and regions** through configuration once their thresholds are verified (wheat, gram, potato; hill districts such as Darjeeling and Sikkim).
@@ -268,7 +268,7 @@ TWILIO_WEBHOOK_URL=https://<public-url>/webhook/whatsapp
 - The frost decision is deterministic code with sourced thresholds. AI only translates (Amazon Translate, with a number check) and, when enabled, rewords one sentence.
 - Forecasts cover a grid, not a single field. Low-lying fields can run colder than the forecast.
 - The backtest has only 7 frost-risk nights in two mild winters, and the rule was tuned on them: a sanity check, not a proven skill score.
-- The crop stage is what the farmer last told us; it does not advance on its own yet.
+- The crop stage moves on by itself, from a sowing date estimated when the farmer names a stage (midway through it) and typical mustard timings (about 0–45 days seedling, 45–75 flowering, 75–120 pods). Varieties differ by a week or two, so WhatsApp and Telegram farmers get a one-line note when it changes and can correct it; phone-line farmers correct it with another missed call.
 - Trials and sandboxes: the phone line (Twilio trial, US number) calls back only verified phones; WhatsApp (360dialog sandbox) reaches registered testers only, 25 messages per key; Meta locked our own business account. Telegram is the open test line.
 - Hindi and English texts are written by the team; Punjabi and Bengali are machine translated and labelled as such.
 - The public web demo never sends to a phone.

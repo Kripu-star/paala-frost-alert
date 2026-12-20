@@ -22,11 +22,13 @@ plus the messages to send. The webhook does the I/O.
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Callable
 
 from . import d360
 from .crops import CropConfig
 from .messenger import Reply, parse_reply
+from .stage import estimate_sowing
 from .translate import LABEL, MACHINE_LANGS, translate
 
 # Mustard-belt districts with a representative point (district HQ).
@@ -304,6 +306,11 @@ class Conversation:
                 self.ask_stage()
                 return None
             f["stage"] = stage
+            # Remember when they said it, so the stage can move on by itself (D-36).
+            f["stage_set_on"] = self.now[:10]
+            sown = estimate_sowing(self.cfg.crop(f["crop"]), stage, date.fromisoformat(self.now[:10]))
+            if sown:
+                f["sown_on"] = sown.isoformat()
             if editing:
                 self.finish_edit()
             else:

@@ -28,6 +28,8 @@ class Stage:
     label: dict[str, str]
     tc_warm: float
     tc_cold: float
+    # Approximate days after sowing (start, end); None when not configured (D-36).
+    days: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -90,7 +92,8 @@ def load_config(path: str | Path | None = None) -> CropConfig:
     crops: dict[str, Crop] = {}
     for key, c in raw["crops"].items():
         stages = {
-            sk: Stage(sk, s["label"], float(s["tc_warm"]), float(s["tc_cold"]))
+            sk: Stage(sk, s["label"], float(s["tc_warm"]), float(s["tc_cold"]),
+                      tuple(int(d) for d in s["days_after_sowing"]) if s.get("days_after_sowing") else None)
             for sk, s in c["stages"].items()
         }
         for s in stages.values():
