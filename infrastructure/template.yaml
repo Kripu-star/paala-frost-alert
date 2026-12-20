@@ -186,6 +186,32 @@ Resources:
         Incoming: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /voice/incoming, Method: POST}}
         Signup: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /voice/signup, Method: POST}}
 
+  TelegramFunction:
+    Type: AWS::Serverless::Function
+    Metadata: {BuildMethod: makefile}
+    Properties:
+      FunctionName: !Sub paala-${Stage}-telegram
+      Handler: handlers/telegram_webhook.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+          SUBSCRIBERS_TABLE: !Ref SubscribersTable
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref SubscribersTable}
+        - S3CrudPolicy: {BucketName: !Ref AudioBucket}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
+        - Statement:
+            - Effect: Allow
+              Action: [polly:SynthesizeSpeech, translate:TranslateText]
+              Resource: "*"
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:Converse]
+              Resource: "*"
+      Events:
+        Inbound: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /webhook/telegram, Method: POST}}
+
   NightlyFunction:
     Type: AWS::Serverless::Function
     Metadata: {BuildMethod: makefile}
@@ -230,6 +256,9 @@ Outputs:
   MissedCallUrl:
     Description: Twilio phone number "A call comes in" URL (POST) for missed-call sign-up
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/voice/incoming
+  TelegramWebhookUrl:
+    Description: Registered with Telegram's setWebhook (scripts/set_telegram_webhook.py)
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/webhook/telegram
   WebhookUrl:
     Description: Twilio sandbox "When a message comes in" URL
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/webhook/whatsapp

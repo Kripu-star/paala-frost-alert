@@ -29,7 +29,7 @@ from services.messages import BUTTONS, KEYPAD_PROMPT, build_message, speech_text
 from services.messenger import (  # noqa: E402
     MessengerError, Recipient, place_call, send_message, voice_route_url,
 )
-from services import d360  # noqa: E402
+from services import d360, telegram  # noqa: E402
 from services.secrets import load_twilio_env  # noqa: E402
 from services.translate import LABEL, MACHINE_LANGS, translate  # noqa: E402
 from services.writer import maybe_reword  # noqa: E402
@@ -139,6 +139,8 @@ DEFAULT_CHANNELS = "whatsapp,voice"
 def channels_for(sub: dict) -> set[str]:
     """Which channels reach this farmer: the subscriber's own `channels`, else
     ALERT_CHANNELS, else both. A phone call needs no smartphone and no reading."""
+    if telegram.is_telegram(sub.get("phone", "")):
+        return {"telegram"}  # a Telegram chat can only be reached on Telegram
     raw = sub.get("channels") or os.environ.get("ALERT_CHANNELS") or DEFAULT_CHANNELS
     if isinstance(raw, str):
         raw = raw.split(",")
@@ -167,6 +169,23 @@ def _call(phone: str, m, lang: str, alert_id: str, replay: bool, from_number: st
         return {"error": type(e).__name__}
 
 
+def _send_telegram(key: str, text: str, buttons, m) -> dict:
+    """The alert with reply buttons, then the voice note, on Telegram (D-35)."""
+    try:
+        sid = telegram.send(d360.interactive_body(key, text, buttons))
+    except Exception as e:  # noqa: BLE001
+        return {"error": str(e)[:200], "provider": "telegram"}
+    result = {"sid": sid, "status": "sent", "provider": "telegram"}
+    if os.environ.get("AUDIO_BUCKET"):
+        try:
+            from services.voice import voice_note_url
+            telegram.send(d360.audio_body(key, voice_note_url(speech_text(m), m.lang)))
+            result["voice"] = "sent"
+        except Exception as e:  # noqa: BLE001 - the text alert already went out
+            result["voice"] = type(e).__name__
+    return result
+
+
 def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dict:
     crop = cfg.crop(sub.get("crop", "mustard"))
     stage, lang = sub.get("stage", "flowering"), sub.get("lang", "hi")
@@ -192,10 +211,13 @@ def check_subscriber(sub: dict, cfg, scenario: str | None, now: datetime) -> dic
     record.update(level=a.level.value, min_temp_c=str(a.min_temp_c))
     if a.level is not Level.ALERT:
         return record
-    use_buttons = bool(os.environ.get("D360_API_KEY"))
+    use_buttons = bool(os.environ.get("D360_API_KEY")) or telegram.is_telegram(sub["phone"])
     text, buttons, m = _render(a, crop, lang, use_buttons, scenario)
     record["message"] = text
     channels = channels_for(sub)
+    if "telegram" in channels:
+        record["text_result"] = _send_telegram(sub["phone"], text, buttons, m)
+        return record
     if "voice" in channels:  # a phone call: no smartphone or reading needed
         record["call_result"] = _call(sub["phone"], m, m.lang, record["alert_id"], bool(scenario),
                                       sub.get("twilio_number", ""))
