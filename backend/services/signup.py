@@ -44,9 +44,13 @@ def new_farmer_id(taken=lambda fid: False, rand=secrets.randbelow) -> str:
     raise RuntimeError("Could not find a free Paala ID")
 
 
+HINDI_DIGITS = ("शून्य", "एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ")
+
+
 def spoken_digits(fid: str) -> str:
-    """'482715' -> '4, 8, 2, 7, 1, 5' so Polly reads each digit."""
-    return ", ".join(fid)
+    """'482715' -> 'चार, आठ, दो, सात, एक, पाँच': Hindi words, because the Hindi voice
+    reads bare digits in a mix of English and Hindi."""
+    return ", ".join(HINDI_DIGITS[int(d)] if d.isdigit() else d for d in fid)
 
 
 # --- PIN code -> place -------------------------------------------------------

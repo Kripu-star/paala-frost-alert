@@ -26,7 +26,7 @@ def test_farmer_id_retries_when_taken():
 
 
 def test_spoken_digits():
-    assert s.spoken_digits("482715") == "4, 8, 2, 7, 1, 5"
+    assert s.spoken_digits("482715") == "चार, आठ, दो, सात, एक, पाँच"
 
 
 # --- PIN lookup ----------------------------------------------------------------
@@ -143,7 +143,7 @@ def test_pin_saves_and_reads_out_the_id():
                     lookup=lambda pin: PLACE, save=save)
     assert saved == {"phone": "+919523723287", "crop": "mustard", "stage": "flowering",
                      "district": "Ganganagar", "twilio_number": "+17372212163"}
-    assert "4, 8, 2, 7, 1, 5" in xml and "<Hangup/>" in xml
+    assert "चार, आठ, दो, सात, एक, पाँच" in xml and "<Hangup/>" in xml
 
 
 def test_unknown_pin_retries_once_then_gives_up():
