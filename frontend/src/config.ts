@@ -1,6 +1,6 @@
 // The Paala phone line: a missed call here starts the sign-up call-back.
 // Override with VITE_PAALA_NUMBER (E.164) when the line changes.
-export const PAALA_NUMBER: string = import.meta.env.VITE_PAALA_NUMBER || "+17372508034";
+export const PAALA_NUMBER: string = import.meta.env.VITE_PAALA_NUMBER || "+17372212163";
 
 /** "+17372508034" -> "+1 737 250 8034"; other numbers are shown as given. */
 export function displayNumber(e164: string): string {
