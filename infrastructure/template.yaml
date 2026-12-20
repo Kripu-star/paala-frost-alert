@@ -2,27 +2,172 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: Paala - frost-night alerts for farmers (WinterHacks 2026)
 
-# Skeleton only. Resources are added as each part is built:
-#   - EventBridge Scheduler: daily afternoon trigger (IST)
-#   - Lambda: risk job, WhatsApp webhook, demo API
-#   - DynamoDB: farms, alerts, replies
-#   - S3: voice-note audio
-#   - API Gateway: webhook and demo API, with throttling
-# This template will not deploy until the first resource is added.
+# Region: ap-south-1 (Mumbai), see docs/DECISIONS.md D-28.
+# Build and deploy from the repo root:
+#   sam build -t infrastructure/template.yaml && sam deploy --guided
 
 Parameters:
   Stage:
     Type: String
     Default: dev
     AllowedValues: [dev, prod]
+  TwilioSecretArn:
+    Type: String
+    Description: Secrets Manager secret (JSON with the TWILIO_* keys). Never in the repo.
+  BedrockModelId:
+    Type: String
+    Default: ""
+    Description: Leave empty to use templates only; e.g. apac.amazon.nova-lite-v1:0 to reword with Bedrock.
+  AllowOrigin:
+    Type: String
+    Default: "*"
+    Description: Web demo origin allowed by CORS (set to the Amplify URL once known).
 
 Globals:
   Function:
     Runtime: python3.12
+    Architectures: [x86_64]
     Timeout: 30
     MemorySize: 256
+    CodeUri: ../
     Environment:
       Variables:
         STAGE: !Ref Stage
+        ALERTS_TABLE: !Ref AlertsTable
+        AUDIO_BUCKET: !Ref AudioBucket
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
 
-Resources: {}
+Resources:
+  # --- data ---------------------------------------------------------------
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub paala-${Stage}-alerts
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: alert_id, AttributeType: S}]
+      KeySchema: [{AttributeName: alert_id, KeyType: HASH}]
+
+  SubscribersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub paala-${Stage}-subscribers
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: phone, AttributeType: S}]
+      KeySchema: [{AttributeName: phone, KeyType: HASH}]
+
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-voice-notes
+            Status: Enabled
+            Prefix: audio/
+            ExpirationInDays: 30
+
+  # --- API ------------------------------------------------------------------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowOrigin]
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+        MaxAge: 600
+
+  # --- functions ------------------------------------------------------------
+  DemoApiFunction:
+    Type: AWS::Serverless::Function
+    Metadata: {BuildMethod: makefile}
+    Properties:
+      FunctionName: !Sub paala-${Stage}-demo-api
+      Handler: handlers/demo_api.handler
+      Environment:
+        Variables:
+          ALLOW_ORIGIN: !Ref AllowOrigin
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - S3CrudPolicy: {BucketName: !Ref AudioBucket}
+        - Statement:
+            - Effect: Allow
+              Action: [polly:SynthesizeSpeech]
+              Resource: "*"
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:Converse]
+              Resource: "*"
+      Events:
+        Replay: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /demo/replay, Method: POST}}
+        Reply: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /demo/reply, Method: POST}}
+        Live: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /demo/live, Method: GET}}
+
+  WebhookFunction:
+    Type: AWS::Serverless::Function
+    Metadata: {BuildMethod: makefile}
+    Properties:
+      FunctionName: !Sub paala-${Stage}-whatsapp-webhook
+      Handler: handlers/whatsapp_webhook.handler
+      Environment:
+        Variables:
+          TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
+      Events:
+        Inbound: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /webhook/whatsapp, Method: POST}}
+
+  NightlyFunction:
+    Type: AWS::Serverless::Function
+    Metadata: {BuildMethod: makefile}
+    Properties:
+      FunctionName: !Sub paala-${Stage}-nightly
+      Handler: handlers/nightly.handler
+      Timeout: 300
+      Environment:
+        Variables:
+          SUBSCRIBERS_TABLE: !Ref SubscribersTable
+          TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref SubscribersTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - S3CrudPolicy: {BucketName: !Ref AudioBucket}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
+        - Statement:
+            - Effect: Allow
+              Action: [polly:SynthesizeSpeech]
+              Resource: "*"
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:Converse]
+              Resource: "*"
+      Events:
+        Evening:
+          Type: ScheduleV2
+          Properties:
+            Name: !Sub paala-${Stage}-evening-check
+            ScheduleExpression: cron(30 17 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            Description: Frost check every evening at 17:30 IST
+
+Outputs:
+  ApiUrl:
+    Description: Demo API base URL (set as VITE_API_URL for the web demo)
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  WebhookUrl:
+    Description: Twilio sandbox "When a message comes in" URL
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/webhook/whatsapp
+  AlertsTableName:
+    Value: !Ref AlertsTable
+  SubscribersTableName:
+    Value: !Ref SubscribersTable
+  AudioBucketName:
+    Value: !Ref AudioBucket

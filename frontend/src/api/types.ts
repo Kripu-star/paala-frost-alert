@@ -37,6 +37,7 @@ export interface Action {
 
 export interface Message {
   text: string;
+  lang?: "hi" | "en";
   actions: Action[];
   audio_url: string | null;
   generated_by: "config" | "bedrock";

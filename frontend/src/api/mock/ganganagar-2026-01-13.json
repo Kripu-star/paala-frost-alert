@@ -141,7 +141,7 @@
       "message": null,
       "delivery": {
         "channel": "demo",
-        "status": "demo"
+        "status": "no_message"
       },
       "observed": {
         "station": "Ganganagar (Meteostat 42123)",
@@ -283,7 +283,8 @@
       },
       "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Mustard at flowering is damaged from −2.0 °C; on a clear, calm night the crop runs colder than the air, so Paala warns at 3.5 °C or below.",
       "message": {
-        "text": "Frost risk tonight for your mustard (flowering). Act this evening.",
+        "text": "Frost risk tonight for your mustard (flowering). The forecast low is 1.6 °C tomorrow morning around 7 am. Act this evening:",
+        "lang": "en",
         "actions": [
           {
             "id": "evening_light_irrigation",
@@ -306,6 +307,7 @@
           }
         ],
         "audio_url": null,
+        "audio_lang": null,
         "generated_by": "config"
       },
       "delivery": {
@@ -452,7 +454,8 @@
       },
       "why": "Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Mustard at pod formation is damaged from −3.0 °C; on a clear, calm night the crop runs colder than the air, so Paala warns at 2.5 °C or below.",
       "message": {
-        "text": "Frost risk tonight for your mustard (pod formation). Act this evening.",
+        "text": "Frost risk tonight for your mustard (pod formation). The forecast low is 1.6 °C tomorrow morning around 7 am. Act this evening:",
+        "lang": "en",
         "actions": [
           {
             "id": "evening_light_irrigation",
@@ -475,6 +478,7 @@
           }
         ],
         "audio_url": null,
+        "audio_lang": null,
         "generated_by": "config"
       },
       "delivery": {
