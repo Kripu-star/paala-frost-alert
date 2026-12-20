@@ -92,6 +92,10 @@ T = {
                       "पूरी चेतावनी आवाज़ संदेश के साथ {time} आएगी।"),
     "tonight_unknown": ("Couldn't get tonight's forecast just now; I'll check again this evening.",
                         "आज का पूर्वानुमान अभी नहीं मिला, शाम को फिर जाँचूँगा।"),
+    "ack_demo": ("Thanks! This was a demo alert (a replay of a past night), so your answer is "
+                 "kept apart and not counted as a real reply.",
+                 "धन्यवाद! यह डेमो अलर्ट था (पुरानी रात का दोबारा प्रसारण), इसलिए आपका जवाब असली "
+                 "जवाबों में नहीं गिना जाएगा।"),
     "ack_done": ("Thank you! ✅ Saved: done.", "धन्यवाद! ✅ दर्ज हुआ: काम हो गया।"),
     "ack_not_done": ("Thanks, saved. For other options, check with your nearest KVK or "
                      "agriculture officer before tonight.",
@@ -220,6 +224,12 @@ class Conversation:
         step = f.get("step", "done")
         editing = bool(f.get("editing"))
 
+        # A tap on a demo / replay alert: thank them, keep the answer apart, change nothing
+        # else, at any step (and create no record for someone who hasn't set up).
+        if choice in ("demo_done", "demo_not_done"):
+            self.say(self.t("ack_demo"))
+            return {"reply": choice.removeprefix("demo_"), "via": "button", "text": "", "demo": True}
+
         if is_new:
             self.f = {"phone": self.phone, "step": "lang", "created_at": self.now, "active": False}
             self.ask_lang()
@@ -329,8 +339,12 @@ class Conversation:
 
 
 def handle(farmer: dict | None, msg: dict, cfg: CropConfig, live_check: LiveCheck, now: str,
-           translator: Translator = translate) -> tuple[dict, list[dict], dict | None]:
-    """Returns (farmer record, outbound message bodies, reply event or None)."""
+           translator: Translator = translate) -> tuple[dict | None, list[dict], dict | None]:
+    """Returns (farmer record, outbound message bodies, reply event or None).
+
+    The record is None when there is nothing to save (a demo tap from someone new)."""
     conv = Conversation(dict(farmer or {}), msg, cfg, live_check, now, translator)
     reply = conv.run(is_new=farmer is None)
+    if farmer is None and not conv.f.get("step"):
+        return None, conv.out, reply
     return conv.f, conv.out, reply

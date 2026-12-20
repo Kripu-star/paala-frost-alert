@@ -197,3 +197,10 @@ def test_whatsapp_signup_gets_whatsapp_channel(config):
     assert f["channels"] == "whatsapp"
     f2, _, _ = step(config, {**f, "step": "time", "channels": "voice,whatsapp"}, msg(choice="t_17"))
     assert f2["channels"] == "voice,whatsapp"  # an existing choice is kept
+
+
+def test_demo_tap_mid_setup_changes_nothing(config):
+    f = {"phone": PHONE, "step": "crop", "lang": "hi", "place": "x"}
+    f2, out, ev = step(config, f, msg(choice="demo_not_done", type_="interactive"))
+    assert ev == {"reply": "not_done", "via": "button", "text": "", "demo": True}
+    assert f2["step"] == "crop" and "डेमो" in body_of(out)

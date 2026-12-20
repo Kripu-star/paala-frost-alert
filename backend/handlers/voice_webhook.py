@@ -93,7 +93,9 @@ def _store(alert_id: str, params: dict, reply: Reply) -> None:
     now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     boto3.resource("dynamodb").Table(os.environ["ALERTS_TABLE"]).put_item(Item={
         "alert_id": f"reply-{params.get('CallSid', now.strftime('%Y%m%d%H%M%S'))}",
-        "kind": "reply", "channel": "voice", "created_at": now.strftime("%Y-%m-%dT%H:%M"),
+        # A key press on a replay / demo call is kept apart from real replies.
+        "kind": "demo_reply" if alert_id.startswith(("replay-", "demo-")) else "reply",
+        "channel": "voice", "created_at": now.strftime("%Y-%m-%dT%H:%M"),
         "phone": params.get("To", ""), "reply": reply.value, "for_alert": alert_id,
     })
 

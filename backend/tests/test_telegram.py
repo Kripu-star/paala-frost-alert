@@ -101,3 +101,25 @@ def test_button_reply_is_saved(bot):
                        "crop": "mustard", "stage": "flowering"}
     hit({"callback_query": {"id": "q9", "data": "done", "message": {"chat": {"id": 12345}}}})
     assert any(a.get("reply") == "done" and a.get("provider") == "telegram" for a in alerts.items.values())
+
+
+def test_demo_tap_is_kept_apart_and_creates_no_record(bot):
+    subs, alerts, sent = bot
+    hit({"message": {"message_id": 5, "chat": {"id": 999}, "text": "/demo"}})
+    ids = [b["reply"]["id"] for b in sent[0]["interactive"]["action"]["buttons"]] \
+        if sent[0]["interactive"]["type"] == "button" else []
+    assert ids == ["demo_done", "demo_not_done"]
+    sent.clear()
+    hit({"callback_query": {"id": "q5", "data": "demo_done", "message": {"chat": {"id": 999}}}})
+    replies = [a for a in alerts.items.values() if a.get("provider") == "telegram"]
+    assert replies and all(a["kind"] == "demo_reply" for a in replies)
+    assert "tg:999" not in subs.items                     # no farmer record from a demo tap
+    assert "demo" in sent[0]["text"]["body"].lower() or "डेमो" in sent[0]["text"]["body"]
+
+
+def test_live_alert_tap_is_a_real_reply(bot):
+    subs, alerts, sent = bot
+    subs.items[KEY] = {"phone": KEY, "step": "done", "lang": "en", "lat": "1", "lon": "2",
+                       "crop": "mustard", "stage": "flowering"}
+    hit({"callback_query": {"id": "q6", "data": "done", "message": {"chat": {"id": 12345}}}})
+    assert any(a.get("kind") == "reply" and a.get("reply") == "done" for a in alerts.items.values())

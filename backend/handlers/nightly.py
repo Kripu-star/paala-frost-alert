@@ -108,6 +108,12 @@ def _send(phone: str, *, body: str | None = None, media_url: str | None = None,
         return {"error": str(e)[:200]}
 
 
+def _demo_ids(buttons, scenario: str | None):
+    """A replay or demo alert gets its own button ids (demo_done / demo_not_done), so a
+    tap on it is stored as a demo answer, never as a farmer's real reply."""
+    return tuple((f"demo_{i}", t) for i, t in buttons) if scenario else buttons
+
+
 def _render(a, crop, lang: str, use_buttons: bool, scenario: str | None):
     """(WhatsApp text, reply buttons, message used for the voice note) in the farmer's language.
 
@@ -122,7 +128,7 @@ def _render(a, crop, lang: str, use_buttons: bool, scenario: str | None):
                 body = REPLAY_NOTE["en"] + "\n\n" + body
             text = LABEL[lang] + "\n" + translate(body, lang)
             buttons = tuple((i, translate(t, lang)[:20]) for i, t in BUTTONS["en"])
-            return text, buttons, build_message(a, crop, "hi")
+            return text, _demo_ids(buttons, scenario), build_message(a, crop, "hi")
         except Exception as e:  # noqa: BLE001 - fall back to Hindi
             print(json.dumps({"event": "translation_fallback", "lang": lang, "type": type(e).__name__}))
             lang = "hi"
@@ -130,7 +136,7 @@ def _render(a, crop, lang: str, use_buttons: bool, scenario: str | None):
     text = whatsapp_text(m, buttons=use_buttons)
     if scenario:
         text = REPLAY_NOTE[lang] + "\n\n" + text
-    return text, BUTTONS[lang], m
+    return text, _demo_ids(BUTTONS[lang], scenario), m
 
 
 DEFAULT_CHANNELS = "whatsapp,voice"

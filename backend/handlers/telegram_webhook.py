@@ -113,17 +113,19 @@ def handler(event: dict, context=None) -> dict:
     before = farmer
     farmer, outbound, reply = onboarding.handle(farmer, msg, _config(), live_check, now)
     if reply:
-        alerts.put_item(Item={"alert_id": f"reply-tg-{msg['id']}-{now_dt:%H%M%S}", "kind": "reply",
+        alerts.put_item(Item={"alert_id": f"reply-tg-{msg['id']}-{now_dt:%H%M%S}", "kind": "demo_reply" if reply.get("demo") else "reply",
                               "created_at": now, "phone": msg["from"], "provider": "telegram",
                               **reply})
-    just_set_up = farmer.get("step") == "done" and (before or {}).get("step") != "done"
+    just_set_up = bool(farmer) and farmer.get("step") == "done" and (before or {}).get("step") != "done"
     if just_set_up:
         lang = farmer.get("lang", "hi")
         outbound.append({"to": msg["from"], "type": "text",
                          "text": {"body": DEMO_HINT.get(lang, DEMO_HINT["en"])}})
-    if _send_all(outbound) or before is None:
+    if farmer is not None and (_send_all(outbound) or before is None):
         farmer["last_msg_id"] = msg["id"]
         subscribers.put_item(Item=farmer)
-    print(json.dumps({"event": "telegram_conversation", "step": farmer.get("step"),
+    elif farmer is None:
+        _send_all(outbound)
+    print(json.dumps({"event": "telegram_conversation", "step": (farmer or {}).get("step"),
                       "reply": reply and reply["reply"]}))
     return _ok(200)

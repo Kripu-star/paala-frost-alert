@@ -104,7 +104,7 @@ def test_d360_used_when_key_set(monkeypatch, config):
     assert "थायोयूरिया" in body and len(body) <= 1024
     ids = [b["reply"]["id"] for b in msg["interactive"]["action"]["buttons"]]
     titles = [b["reply"]["title"] for b in msg["interactive"]["action"]["buttons"]]
-    assert ids == ["done", "not_done"] and all(len(t) <= 20 for t in titles)
+    assert ids == ["demo_done", "demo_not_done"] and all(len(t) <= 20 for t in titles)  # a replay
 
 
 def test_d360_inbound_parsing_and_token(monkeypatch):
@@ -195,7 +195,7 @@ def test_punjabi_alert_is_translated_with_hindi_voice(monkeypatch, config):
     a = assess(n, config.crop("mustard"), "flowering", config.rule)
     text, buttons, voice = nightly._render(a, config.crop("mustard"), "pa", True, None)
     assert text.startswith("(ਮਸ਼ੀਨ ਅਨੁਵਾਦ") and "[pa]" in text and voice.lang == "hi"
-    assert [b[0] for b in buttons] == ["done", "not_done"]
+    assert [b[0] for b in buttons] == ["done", "not_done"]  # a live alert: real reply ids
 
 
 def test_translation_failure_falls_back_to_hindi(monkeypatch, config, sent):
