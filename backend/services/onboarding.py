@@ -214,16 +214,17 @@ class Conversation:
             return None
 
         # Commands work at every step, so nobody gets stuck half-way through a question.
+        set_up = bool(f.get("subscribed_at") or (f.get("crop") and f.get("stage") and f.get("lat")))
         if STOP.match(text):
             f["active"] = False
             self.say(self.t("paused"))
             return None
         if RESUME.match(text):
-            f["active"] = bool(f.get("subscribed_at"))
+            f["active"] = set_up
             self.say(self.t("resumed"))
             return None
         if CHANGE.match(text):
-            if f.get("subscribed_at"):  # set up before: open the menu
+            if set_up:                  # set up before: open the menu
                 f["step"] = "done"
                 f.pop("editing", None)
                 self.ask_menu()
