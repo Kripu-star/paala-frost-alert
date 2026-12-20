@@ -164,6 +164,8 @@ The web demo works without any of this: with `VITE_API_URL` empty it uses a mock
 
 ## WhatsApp integration (Twilio sandbox)
 
+> **Status, stated plainly:** the WhatsApp path is built, deployed and tested in code (sending, signed webhook, reply parsing, template fallback), and the evening job runs on AWS. A live send from our Twilio trial account is refused with `21654: ContentSid Required`: Twilio's current trial only sends pre-approved templates, and creating templates needs a paid account. With an upgraded Twilio account (or Meta's Cloud API with an approved Utility template) no code changes are needed, only a template ID in Secrets Manager. The public web demo runs the same flow end to end, including the Hindi voice note.
+
 Paala sends and receives WhatsApp messages through the **Twilio WhatsApp API** (trial sandbox). The code is in `backend/services/messenger.py` (sending, signature check, reply parsing) and `backend/handlers/whatsapp_webhook.py` (inbound webhook).
 
 ### Join the sandbox (testers and judges)
