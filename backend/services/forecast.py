@@ -79,11 +79,16 @@ def fetch_live(lat: float, lon: float, forecast_days: int = 2) -> dict:
 
 def fetch_previous_day(lat: float, lon: float, night_of: date) -> dict:
     """Raw Previous Runs response covering the night starting on `night_of`."""
+    return fetch_previous_day_range(lat, lon, night_of, night_of + timedelta(days=1))
+
+
+def fetch_previous_day_range(lat: float, lon: float, start: date, end: date) -> dict:
+    """Raw Previous Runs response (forecast made a day ahead) for start..end inclusive."""
     return _get_json(PREVIOUS_RUNS_URL, {
         "latitude": lat, "longitude": lon,
         "hourly": ",".join(v + "_previous_day1" for v in VARIABLES),
         "models": REPLAY_MODEL,
         "timezone": TIMEZONE,
-        "start_date": night_of.isoformat(),
-        "end_date": (night_of + timedelta(days=1)).isoformat(),
-    })
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+    }, timeout=60.0)
