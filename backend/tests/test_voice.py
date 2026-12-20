@@ -113,3 +113,21 @@ def test_channels_for():
     assert nightly.channels_for({}) == {"whatsapp", "voice"}
     assert nightly.channels_for({"channels": "voice"}) == {"voice"}
     assert nightly.channels_for({"channels": ["WhatsApp"]}) == {"whatsapp"}
+
+
+def test_unsigned_trial_webhook_needs_url_token_and_our_account(monkeypatch):
+    from handlers import voice_webhook as vw
+    monkeypatch.setenv("_PAALA_SECRETS_LOADED", "1")
+    monkeypatch.setenv("TWILIO_AUTH_TOKEN", "tok")
+    monkeypatch.setenv("TWILIO_ACCOUNT_SID", "AC_ours")
+    monkeypatch.setenv("VOICE_WEBHOOK_TOKEN", "secret-t")
+    calls = []
+    monkeypatch.setattr(vw.signup, "incoming", lambda caller, invoke=None: calls.append(caller) or "<Response/>")
+    def ev(t, account):
+        return {"rawPath": "/voice/incoming", "headers": {"host": "x"},
+                "queryStringParameters": {"t": t} if t else None,
+                "body": f"AccountSid={account}&From=%2B919800000001&To=%2B17372212163"}
+    assert vw.handler(ev(None, "AC_ours"))["statusCode"] == 403        # no signature, no token
+    assert vw.handler(ev("wrong", "AC_ours"))["statusCode"] == 403     # bad token
+    assert vw.handler(ev("secret-t", "AC_other"))["statusCode"] == 403  # someone else's account
+    assert vw.handler(ev("secret-t", "AC_ours"))["statusCode"] == 200 and calls == ["+919800000001"]
