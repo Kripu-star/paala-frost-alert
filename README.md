@@ -236,33 +236,7 @@ The PIN code is located with India Post (district and state), then OpenStreetMap
 
 To set up 360dialog, put the sandbox keys in `.env.local` (one per tester) and run `.venv/bin/python scripts/load_sandbox_keys.py`: it stores them in Secrets Manager, points each key's webhook at the stack's `/webhook/d360` route and restarts the functions that cache the secret.
 
-Paala sends and receives WhatsApp messages through the **Twilio WhatsApp API** (trial sandbox). The code is in `backend/services/messenger.py` (sending, signature check, reply parsing) and `backend/handlers/whatsapp_webhook.py` (inbound webhook).
-
-### Join the sandbox (testers and judges)
-1. Open a WhatsApp chat with **+1 737 250 8034**.
-2. Send the join code: `join twilio-trial`.
-3. Once joined, your phone can receive Paala alerts and reply **done** or **not done**.
-
-### Settings
-Copy `.env.example` to `.env` in the repo root and fill in the values from the Twilio Console. `.env` is gitignored; never commit it. In AWS the same values come from SSM / Secrets Manager.
-
-```env
-TWILIO_ACCOUNT_SID=your_account_sid
-TWILIO_AUTH_TOKEN=your_auth_token
-TWILIO_WHATSAPP_FROM=whatsapp:+17372508034
-TWILIO_ALERT_CONTENT_SID=HX...           # approved template for the first message
-TWILIO_WEBHOOK_URL=https://<public-url>/webhook/whatsapp
-```
-
-### Rules that shape the messages
-- Both numbers carry a `whatsapp:` prefix.
-- Outside the 24-hour window after the farmer last wrote to us, only a pre-approved Content template (`ContentSid`) can be sent. Inside it, free text and the MP3 voice note (a public `MediaUrl`) are allowed.
-- Demo farmers never reach Twilio: `send_message()` only returns what it would have sent.
-
-### Webhook
-1. Expose the backend, e.g. `ngrok http 8000`, or use the deployed API URL.
-2. In the Twilio Console → **Try it out → Send a WhatsApp message → Sandbox settings**, set **When a message comes in** to `https://<public-url>/webhook/whatsapp` (POST).
-3. Set `TWILIO_WEBHOOK_URL` to that exact URL. The webhook rejects any request whose `X-Twilio-Signature` doesn't match, and replies with TwiML (`text/xml`).
+**Twilio (backup).** `backend/services/messenger.py` and `backend/handlers/whatsapp_webhook.py` also send and receive WhatsApp through the Twilio API (signed webhook, reply parsing, template fallback), with tests. It is not the live path: on a **trial** account Twilio sends only pre-approved templates (error `21654`) and creating templates needs a paid account, so joining the Twilio sandbox does **not** get you Paala's alerts. With a paid Twilio WhatsApp number it works as is: set `TWILIO_*` in Secrets Manager (see `.env.example`), point the number's "When a message comes in" webhook at `<ApiUrl>/webhook/whatsapp` (POST), and remove the 360dialog key.
 
 ---
 
