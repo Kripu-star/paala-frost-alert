@@ -249,6 +249,53 @@ Resources:
             ScheduleExpressionTimezone: Asia/Kolkata
             Description: Frost check at 16:00, 17:00 and 18:00 IST; each farmer at the hour they chose
 
+
+  # --- monitoring -------------------------------------------------------------
+  # One alarm per function that farmers depend on: any error in an hour turns it red
+  # in the CloudWatch console. (No notification target yet: add an SNS topic to email the team.)
+  NightlyErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub paala-${Stage}-evening-check-errors
+      AlarmDescription: The evening frost check failed; farmers may have missed an alert.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref NightlyFunction}]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  VoiceErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub paala-${Stage}-phone-line-errors
+      AlarmDescription: The phone line (alert calls, missed-call sign-up) is failing.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref VoiceFunction}]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  ChatErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub paala-${Stage}-chat-errors
+      AlarmDescription: The WhatsApp (360dialog) conversation is failing.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref D360WebhookFunction}]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
 Outputs:
   ApiUrl:
     Description: Demo API base URL (set as VITE_API_URL for the web demo)

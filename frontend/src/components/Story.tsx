@@ -75,7 +75,7 @@ export function Story({ api, stage, onStageChange, lang, onLangChange }: Props) 
               is.
             </p>
             <p className="fine">
-              Your number stays private: Paala files you under a random ID, not your phone number.
+              Your number stays private: it is used only to call you with frost alerts, and never shared.
             </p>
           </div>
         </div>
