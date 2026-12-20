@@ -189,3 +189,11 @@ def test_risky_night_at_setup_gives_first_action(config):
     assert "हल्की सिंचाई" in body_of(out) and "शाम 5 बजे आएगी" in body_of(out)
     _, out, _ = onboarding.handle(f, msg(choice="t_16"), config, risky, "2026-12-20T19:30", translator=fake_tr)
     assert "हल्की सिंचाई" in body_of(out) and "आएगी" not in body_of(out)
+
+
+def test_whatsapp_signup_gets_whatsapp_channel(config):
+    f = {"phone": PHONE, "step": "time", "lang": "hi", "crop": "mustard", "stage": "flowering", "place": "x"}
+    f, _, _ = step(config, f, msg(choice="t_17"))
+    assert f["channels"] == "whatsapp"
+    f2, _, _ = step(config, {**f, "step": "time", "channels": "voice,whatsapp"}, msg(choice="t_17"))
+    assert f2["channels"] == "voice,whatsapp"  # an existing choice is kept

@@ -38,19 +38,36 @@ def test_quiet_stage_sends_nothing(sent, config):
     assert rec["level"] == "none" and sent == []
 
 
-def test_outside_window_falls_back_to_template(monkeypatch, config):
+@pytest.mark.parametrize("error", [
+    "Twilio HTTP 400 (63016: outside window)",
+    "Twilio HTTP 400 (21654: ContentSid Required)",  # trial accounts
+])
+def test_refused_free_text_falls_back_to_template(monkeypatch, config, error):
     monkeypatch.setenv("TWILIO_ALERT_CONTENT_SID", "HX123")
-    monkeypatch.delenv("AUDIO_BUCKET", raising=False)
+    monkeypatch.setenv("AUDIO_BUCKET", "bucket")
     calls = []
 
     def fake_send(recipient, **kw):
         calls.append(kw)
-        if "body" in kw and kw["body"]:
-            raise MessengerError("Twilio HTTP 400 (63016: outside window)")
+        if kw.get("body") or kw.get("media_url"):
+            raise MessengerError(error)
         return SendResult("whatsapp", recipient.phone, "SM2", "queued", {})
     monkeypatch.setattr(nightly, "send_message", fake_send)
     rec = nightly.check_subscriber(SUB, config, "ganganagar-2026-01-13", NOW)
-    assert rec["text_result"]["template"] is True and calls[-1]["content_sid"] == "HX123"
+    assert rec["text_result"]["template"] is True
+    last = calls[-1]
+    assert last["content_sid"] == "HX123"
+    var = last["content_variables"]["1"]
+    assert "थायोयूरिया 500 ppm" in var and "\n" not in var and "\t" not in var
+    assert len(var) <= nightly.TEMPLATE_VAR_MAX
+    # No voice note attempt once only templates are allowed.
+    assert len(calls) == 2 and "skipped" in rec["voice_result"]
+
+
+def test_template_variable_flattens_and_caps():
+    assert nightly.template_variable("a\n\n  b\tc \n d") == "a | b c | d"
+    long = nightly.template_variable("x" * 2000)
+    assert len(long) == nightly.TEMPLATE_VAR_MAX and long.endswith("…")
 
 
 def test_secret_loaded_only_when_needed(monkeypatch):

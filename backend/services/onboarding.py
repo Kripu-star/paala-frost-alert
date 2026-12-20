@@ -190,6 +190,8 @@ class Conversation:
 
     def finish_setup(self):
         self.f.update(step="done", active=True, subscribed_at=self.now)
+        # Set up on WhatsApp: alerts come on WhatsApp. Missed-call sign-ups get "voice".
+        self.f.setdefault("channels", "whatsapp")
         check = self.live_check(self.f)
         if check is None:
             tonight = self.t("tonight_unknown")

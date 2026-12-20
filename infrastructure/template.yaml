@@ -52,8 +52,15 @@ Resources:
     Properties:
       TableName: !Sub paala-${Stage}-subscribers
       BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions: [{AttributeName: phone, AttributeType: S}]
+      AttributeDefinitions:
+        - {AttributeName: phone, AttributeType: S}
+        - {AttributeName: farmer_id, AttributeType: S}
       KeySchema: [{AttributeName: phone, KeyType: HASH}]
+      # Look a farmer up by their 6-digit Paala ID (and keep IDs unique).
+      GlobalSecondaryIndexes:
+        - IndexName: by_farmer_id
+          KeySchema: [{AttributeName: farmer_id, KeyType: HASH}]
+          Projection: {ProjectionType: KEYS_ONLY}
 
   AudioBucket:
     Type: AWS::S3::Bucket
@@ -147,6 +154,30 @@ Resources:
       Events:
         Inbound: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /webhook/d360, Method: POST}}
 
+  VoiceFunction:
+    Type: AWS::Serverless::Function
+    Metadata: {BuildMethod: makefile}
+    Properties:
+      FunctionName: !Sub paala-${Stage}-voice
+      Handler: handlers/voice_webhook.handler
+      Environment:
+        Variables:
+          TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+          PUBLIC_API_URL: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+          SUBSCRIBERS_TABLE: !Ref SubscribersTable
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref SubscribersTable}
+        - S3ReadPolicy: {BucketName: !Ref AudioBucket}
+        - AWSSecretsManagerGetSecretValuePolicy: {SecretArn: !Ref TwilioSecretArn}
+        # The missed-call route invokes this function again, asynchronously, to call back.
+        - LambdaInvokePolicy: {FunctionName: !Sub "paala-${Stage}-voice"}
+      Events:
+        Alert: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /voice/alert, Method: POST}}
+        Reply: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /voice/reply, Method: POST}}
+        Incoming: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /voice/incoming, Method: POST}}
+        Signup: {Type: HttpApi, Properties: {ApiId: !Ref HttpApi, Path: /voice/signup, Method: POST}}
+
   NightlyFunction:
     Type: AWS::Serverless::Function
     Metadata: {BuildMethod: makefile}
@@ -158,6 +189,7 @@ Resources:
         Variables:
           SUBSCRIBERS_TABLE: !Ref SubscribersTable
           TWILIO_SECRET_ARN: !Ref TwilioSecretArn
+          PUBLIC_API_URL: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
       Policies:
         - DynamoDBReadPolicy: {TableName: !Ref SubscribersTable}
         - Statement:
@@ -187,6 +219,9 @@ Outputs:
   ApiUrl:
     Description: Demo API base URL (set as VITE_API_URL for the web demo)
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  MissedCallUrl:
+    Description: Twilio phone number "A call comes in" URL (POST) for missed-call sign-up
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/voice/incoming
   WebhookUrl:
     Description: Twilio sandbox "When a message comes in" URL
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/webhook/whatsapp

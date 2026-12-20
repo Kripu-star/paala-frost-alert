@@ -177,6 +177,30 @@ A farmer starts the chat (QR code or `wa.me` link from a KVK poster or extension
 
 It then answers at once with tonight's frost check for that field. From then on it messages only on risky nights, with reply buttons (✅ हो गया / ❌ नहीं हो पाया) and the Hindi voice note. "बदलें" / "change" opens a menu to change language, location, crop and stage, or time; "बंद" / "stop" pauses. Each farmer is one record in DynamoDB.
 
+## Phone call alert (Twilio Voice)
+
+On an alert night the evening check also **calls the farmer**: Twilio rings the phone, plays the Hindi voice note, and the farmer presses **1** (done) or **2** (not done). The key press is stored in DynamoDB like a WhatsApp reply. No smartphone or reading is needed, and it works on a Twilio trial account.
+
+- Code: `place_call()` in `backend/services/messenger.py`; `backend/handlers/voice_webhook.py` serves `POST /voice/alert` (what to play) and `POST /voice/reply` (the key pressed). Both check `X-Twilio-Signature`.
+- Channels: a subscriber's `channels` field (`"voice"`, `"whatsapp"` or both, comma separated), else the `ALERT_CHANNELS` variable, else both.
+- Trial limits: only verified numbers can be called (Console → Phone Numbers → Verified Caller IDs), India must be allowed (Voice → Settings → Geo permissions), and each call opens with Twilio's trial notice and a key press.
+
+## Missed-call sign-up
+
+A farmer joins with **one missed call**, no app or internet needed:
+
+1. They call the Paala number. The call is rejected as busy, so it costs them nothing.
+2. A few seconds later Paala calls back and asks in Hindi, on the keypad: the crop (only when more than one is configured), its growth stage, and the village **PIN code**.
+3. They hear: "आपका पंजीकरण हो गया… आपका पाला नंबर है 4, 8, 2, 7, 1, 5" ("You're registered… your Paala number is 4, 8, 2, 7, 1, 5"). From that evening on they get the frost-night phone call.
+
+Each farmer gets a random 6-digit **Paala ID** (`farmer_id`). It isn't derived from the phone number, so farmers can quote it to a KVK or dealer; it's stored on their alert records too. A returning caller keeps their ID and just updates crop, stage and place.
+
+The PIN code is located with India Post (district and state), then OpenStreetMap (the PIN itself), with Open-Meteo's place search as a backup. Only a match in the PIN's own state is accepted; otherwise the call asks again rather than send another region's forecast.
+
+- Code: `backend/services/signup.py` (IDs, PIN lookup, Hindi menus) and `backend/handlers/signup_flow.py`, behind `POST /voice/incoming` and `POST /voice/signup` in the voice Lambda.
+- Set up: in the Twilio console, set the number's **A call comes in** webhook to the stack output `MissedCallUrl` (HTTP POST).
+- Trial limits: Twilio can only call back verified numbers. In production this needs an Indian number from an Indian provider (Exotel, Knowlarity), since farmers won't call or answer a US number.
+
 ## WhatsApp integration (Twilio sandbox)
 
 > **Status:** live WhatsApp alerts are sent through the **360dialog WhatsApp sandbox** (Meta's Cloud API format, no Meta business account needed): the evening job on AWS Lambda sends the full Hindi alert as text, then the Polly voice note, and the farmer's "हो गया" / "नहीं" reply comes back to a webhook on API Gateway and is stored in DynamoDB. The sandbox reaches only the tester's own number (25 messages), which is why the public web demo runs the same flow without sending. The Twilio path below is also built and tested; Twilio's trial only sends pre-approved templates (`21654`), and our Meta business account was locked (`131031`), so 360dialog is the live provider (D-31).
