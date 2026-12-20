@@ -1,10 +1,10 @@
-# Paala — frost-night alerts for farmers, on WhatsApp
+# Paala — frost-night alerts for farmers, by phone call and WhatsApp
 
 > **Status: deployed on AWS (WinterHacks, Dec 17–20, 2026).** Live demo: https://main.d361jlpah1fevq.amplifyapp.com. Anything still marked _planned_ is not built yet.
 
-**Paala** (पाला, "frost") warns a farmer **the evening before a frost night**, on WhatsApp, with a voice note in their language. It tells them the one protective action to take, such as light irrigation that evening, and records whether they took it.
+**Paala** (पाला, "frost") warns a farmer **the evening before a frost night**: a Hindi **phone call** for any phone, or a **WhatsApp** message with a voice note for smartphones. It says what to do that evening, such as a light irrigation, and records whether they did it with one key press or one tap.
 
-The idea in one line: **crop frost alerts in the style of Florida's FAWN freeze alerts, built on the FAO frost manual, adapted for Indian crops, delivered on WhatsApp in the farmer's language.**
+The idea in one line: **crop frost alerts in the style of Florida's FAWN freeze alerts, built on the FAO frost manual, adapted for Indian crops, delivered on the phone the farmer already has, in their language.**
 
 ---
 
@@ -12,8 +12,8 @@ The idea in one line: **crop frost alerts in the style of Florida's FAWN freeze 
 
 - On clear, calm, dry winter nights the ground loses heat fast. The crop canopy can drop below freezing even when the 2 m air temperature reads a few degrees above zero.
 - Mustard in the Rajasthan–Punjab–Haryana belt is especially exposed at flowering and pod stage.
-- The fix is cheap if it happens **the same evening**: light irrigation, smoke or covers. A warning the next morning is too late.
-- Existing agromet advisories are mostly district-level text, issued twice a week. Paala works on **one farm's location**, checks **hour by hour through the night**, is **specific to the crop and its stage**, and arrives **in the afternoon, while there is still time to act**.
+- The fix is cheap if it happens **the same evening**: a light irrigation, not disturbing the soil, or the IMD-advised spray. A warning the next morning is too late.
+- Existing agromet advisories are mostly district-level text, issued twice a week. Paala works on **one farm's location**, checks **hour by hour through the night**, is **specific to the crop and its stage**, and arrives **in the evening at the hour the farmer chose (4, 5 or 6 pm), while there is still daylight to act**.
 
 **A real night we replay in the demo:** Ganganagar (Rajasthan). On **Jan 13, 2026**, the day-ahead forecast pointed to a cold, clear night. On **Jan 14, 2026**, the IMD station recorded a minimum of **−0.6 °C**. (Station data: Meteostat, station 42123.)
 
@@ -23,29 +23,30 @@ The idea in one line: **crop frost alerts in the style of Florida's FAWN freeze 
 
 ```mermaid
 flowchart LR
-    EB["EventBridge Scheduler<br/>every afternoon, IST"] --> L["Lambda: risk job"]
+    EB["EventBridge Scheduler<br/>4, 5, 6 pm IST"] --> L["Lambda: evening check"]
     OM["Open-Meteo forecast<br/>temp, dew point, cloud, wind"] --> L
+    DB[("DynamoDB<br/>farmers, alerts, replies")] --> L
     L --> R{"Frost rule<br/>(code, not AI)"}
-    R -- "risk" --> BR["Amazon Bedrock<br/>writes the advisory<br/>from approved guidance"]
-    BR --> PO["Amazon Polly<br/>voice note"]
-    PO --> S3[("S3<br/>audio")]
-    S3 --> SM["send_message()"]
-    SM -- "real farmer" --> WA["WhatsApp via Twilio"]
-    SM -- "demo farmer" --> DB[("DynamoDB")]
-    WA -- "reply: done / not done" --> WH["Lambda: webhook"] --> DB
-    AMP["Amplify site<br/>web demo + risk map"] --> DB
+    R -- "risk" --> MSG["Message from IMD guidance<br/>Hindi / English templates,<br/>Punjabi / Bengali via Amazon Translate"]
+    MSG --> PO["Amazon Polly<br/>Hindi voice note"] --> S3[("S3")]
+    MSG --> CALL["Phone call (Twilio)<br/>press 1 done / 2 not done"]
+    MSG --> WA["WhatsApp (360dialog)<br/>buttons + voice note"]
+    MSG --> TG["Telegram<br/>open test line"]
+    CALL & WA & TG -- "replies, sign-ups" --> API["API Gateway + Lambda<br/>webhooks"] --> DB
+    MC["Missed call"] --> API
+    AMP["Amplify<br/>public web demo"] --> API
 ```
 
-1. **EventBridge** runs a **Lambda** every afternoon (IST).
-2. The Lambda pulls the night's hourly forecast for each registered farm from **Open-Meteo**: temperature, dew point, cloud cover and wind.
-3. **The frost decision is made in code, never by the AI.** The rule combines a clear, calm, dry, cold night with the crop's critical temperature at its current growth stage. Crops are configuration (one row per crop and stage), not code.
-4. If there is risk, **Amazon Bedrock** writes a short advisory. It may only use the approved guidance it is given (FAO manual, ICAR and state agricultural university advisories). It never invents doses or new practices.
-5. **Amazon Polly** turns it into a voice note, stored in **S3**.
-6. One `send_message()` function picks the channel: real farmers get it on **WhatsApp** through **Twilio**; demo farmers only get a database record.
-7. The farmer replies **done / not done**. Twilio posts the reply to our webhook, which checks Twilio's signature and stores it in **DynamoDB**.
-8. An **Amplify** site hosts the public judge demo and a small risk map.
+1. **Joining.** Any phone: one **missed call**, then Paala calls back with a Hindi keypad menu (crop stage, village PIN code). Smartphone: a **WhatsApp** chat, set up with taps (language, field pin or district, crop, stage, alert time). Each farmer is one record in **DynamoDB**.
+2. **Every evening** **EventBridge Scheduler** runs a **Lambda** at 4, 5 and 6 pm IST; each farmer is checked at the hour they chose. It pulls that field's hourly forecast for the night from **Open-Meteo**.
+3. **The frost decision is made in code, never by AI.** The rule compares the night's forecast minimum, cloud and wind with the crop's critical temperature at its current stage (FAO), with a safety margin tuned by a backtest on two real winters. Crops are configuration, not code.
+4. **Only on a risky night** Paala builds the message from the IMD cold-wave guidance in `data/crops.yaml`: Hindi and English written by us, doses copied word for word with a safety line; Punjabi and Bengali through **Amazon Translate**, refused if a single number changes.
+5. **Amazon Polly** reads it as a Hindi voice note, kept in **S3**.
+6. Paala reaches the farmer on their channel: a **phone call** (Twilio) that plays the voice note and ends with "press 1 if done, 2 if not", or **WhatsApp** (360dialog) with ✅/❌ buttons and the voice note. **Telegram** runs the same bot as an open test line.
+7. The **reply comes back** through **API Gateway** to a webhook Lambda and is stored in DynamoDB. Answers to demo alerts are stored separately, so the action rate counts only real frost nights.
+8. **Amplify** hosts the public web demo. **Amazon Bedrock** can reword the opening sentence (never the actions), and is off until AWS finishes verifying our account; nothing depends on it.
 
-Every alert carries a **"why this alert"** line, for example: _"Forecast minimum 1.2 °C, clear sky, wind 3 km/h. Mustard at flowering: critical temperature X °C."_
+Every alert carries a **"why this alert"** line, for example: _"Forecast minimum 1.6 °C around 07:00, cloud 29%, wind 2.2 km/h. Mustard at flowering is damaged from −2.0 °C; on a clear, calm night the crop runs colder than the air, so Paala warns at 3.5 °C or below."_
 
 ---
 
@@ -55,13 +56,12 @@ Every alert carries a **"why this alert"** line, for example: _"Forecast minimum
 
 **Try the real bot, right now:** open **[t.me/PaalaSahayakBot](https://t.me/PaalaSahayakBot)** on Telegram. Press **Start** for the same setup chat farmers get on WhatsApp (language, field, crop, stage, alert time, then tonight's real forecast check), or send **/demo** for the actual alert of 13 January 2026 with the Hindi voice note and reply buttons. Telegram is our open test line, because WhatsApp and the phone line only reach registered testers until Meta and an Indian number provider approve us; farmers use the call and WhatsApp.
 
-1. Click **"Try it as a Ganganagar farmer →"**. This replays the real forecast for the night of 13 Jan 2026, made the day before. The weather station recorded −0.6 °C the next morning.
-2. The alert arrives in a phone-style chat. **Play the voice note**: Hindi, generated by Amazon Polly on the fly and served from S3.
-3. Read the **"why this alert"** card: forecast low, cloud, wind, and the crop's damage temperature.
-4. Switch the growth stage: seedling mustard is hardier, so Paala stays quiet for it on the same night.
-5. Tap **done** or **not done**. The reply is stored in DynamoDB, like a real WhatsApp reply.
+1. Click **"Try it as a Ganganagar farmer →"**. It replays the real forecast for the night of 13 Jan 2026, made the day before; the weather station recorded −0.6 °C the next morning.
+2. **📞 Phone call** tab: the missed-call sign-up, then the evening call. Press **Answer** to hear the Hindi voice note (Amazon Polly, served from S3), then press 1 or 2.
+3. **📱 WhatsApp** tab: the five-tap setup chat and the same alert as a message with ✅/❌ buttons. Switch the stage: seedling mustard is hardier, so Paala stays quiet for it on the same night.
+4. Read the **"why this alert"** card and the night chart: forecast low, cloud, wind, the crop's damage temperature, and what the station recorded.
 
-API, if you prefer curl: `curl -X POST https://lqsdlt182a.execute-api.ap-south-1.amazonaws.com/demo/replay -d '{"stage":"flowering","lang":"hi"}'` (contract in [`frontend/API.md`](frontend/API.md)). Live WhatsApp sending is built but blocked by Twilio's trial; see [WhatsApp integration](#whatsapp-integration-twilio-sandbox).
+API, if you prefer curl: `curl -X POST https://lqsdlt182a.execute-api.ap-south-1.amazonaws.com/demo/replay -d '{"stage":"flowering","lang":"hi"}'` (contract in [`frontend/API.md`](frontend/API.md)). Live WhatsApp runs on the 360dialog sandbox and the phone line on a Twilio trial, so both reach registered testers only; that's why Telegram is the open test line.
 
 ---
 
@@ -118,17 +118,28 @@ Everything runs in **Asia Pacific (Mumbai), ap-south-1**, deployed with one SAM 
 | Service | Role | Status |
 |---|---|---|
 | Amazon EventBridge Scheduler | Runs the frost check at 4, 5 and 6 pm IST; each farmer at the hour they chose | Live |
-| AWS Lambda | Evening frost check, WhatsApp webhook, demo API | Live |
-| Amazon API Gateway (HTTP API) | Demo API and Twilio webhook, throttled to 10 requests/s | Live |
+| AWS Lambda | Seven functions: evening frost check, demo API, phone calls and missed-call sign-up, WhatsApp (360dialog and Twilio) and Telegram webhooks | Live |
+| Amazon API Gateway (HTTP API) | Demo API and every webhook, throttled to 10 requests/s | Live |
 | Amazon Polly | Hindi voice note (Kajal, neural) | Live |
 | Amazon Translate | Punjabi and Bengali messages, machine translated with a number check | Live |
 | Amazon S3 | Voice notes, private, shared through short-lived signed links | Live |
 | Amazon DynamoDB | Subscribers, every alert decision, farmer replies | Live |
-| AWS Secrets Manager | Twilio credentials, never in the repo | Live |
+| AWS Secrets Manager | Twilio, 360dialog and Telegram credentials and webhook tokens, never in the repo | Live |
+| Amazon CloudWatch | Logs for every function, and an alarm when the evening check fails | Live |
 | AWS Amplify | Public web demo | Live |
 | Amazon Bedrock | Optional: rewords the opening sentence only. Off while AWS completes account verification ("Operation not allowed"); the alert never depends on it (D-28, D-30) | Wired, off |
 
-**Cost per farmer per season:** _to be calculated and added._
+**Cost per farmer per winter (estimate, list prices as we understand them in Dec 2026; check before scaling):**
+
+| Item | Per farmer per winter |
+|---|---|
+| 90 evening checks (Lambda, DynamoDB, Open-Meteo free) | well under ₹1 |
+| Alerts: the backtest saw about **1 alert per place per winter**; budget for up to 5 | |
+| Polly voice note, about 800 characters per alert (neural: about $16 per million characters) | about ₹1 per alert, less when farmers share a district and stage (same text, synthesised once) |
+| WhatsApp alert (Meta utility template rate for India, about ₹0.12) | about ₹0.12 per alert |
+| Phone call, about 2 minutes, through an Indian provider in production (Exotel or Knowlarity, roughly ₹0.5–1 per minute) | about ₹1–2 per alert |
+
+**Under ₹15 (about $0.20) per farmer per winter even at 5 alerts on the phone line, and a few rupees on WhatsApp**, against a yield loss of over half the crop on an unprotected frost night at flowering (SKNAU 2021 control plot: 58.7%). Today it runs on free tiers and trial credits.
 
 ---
 
@@ -243,33 +254,48 @@ TWILIO_WEBHOOK_URL=https://<public-url>/webhook/whatsapp
 
 ## Roadmap
 
-- Voice calls for farmers without smartphones (Amazon Connect).
-- More crops and regions through configuration, including hill districts (Darjeeling, Sikkim, the Northeast).
-- More languages.
+- **Indian phone number** (Exotel or Knowlarity) so any farmer can give a missed call and get calls from a local number; **Meta approval** of a WhatsApp business number so the QR code can go on KVK posters.
+- **Crop stage that keeps up:** ask the sowing date and work out the stage, or check in every two weeks; today the farmer updates it with "बदलें" or another missed call.
+- **Morning follow-up** after an alert night ("did frost fall, how is the crop?", with a photo option): ground truth from farmers to tune the rule beyond two winters of station data.
+- **Voice questions:** a farmer sends a voice note, Amazon Transcribe (Hindi) turns it into text, the answer comes back as a Polly voice note, with Bedrock once it is enabled.
+- **More crops and regions** through configuration once their thresholds are verified (wheat, gram, potato; hill districts such as Darjeeling and Sikkim).
+- **Stop from the keypad** on the phone line (WhatsApp and Telegram already have "बंद" / "stop").
 
 ---
 
 ## Decisions and limitations
 
-- The frost decision is deterministic code. The AI only writes the message.
+- The frost decision is deterministic code with sourced thresholds. AI only translates (Amazon Translate, with a number check) and, when enabled, rewords one sentence.
 - Forecasts cover a grid, not a single field. Low-lying fields can run colder than the forecast.
-- The judge demo never sends to real phone numbers.
+- The backtest has only 7 frost-risk nights in two mild winters, and the rule was tuned on them: a sanity check, not a proven skill score.
+- The crop stage is what the farmer last told us; it does not advance on its own yet.
+- Trials and sandboxes: the phone line (Twilio trial, US number) calls back only verified phones; WhatsApp (360dialog sandbox) reaches registered testers only, 25 messages per key; Meta locked our own business account. Telegram is the open test line.
+- Hindi and English texts are written by the team; Punjabi and Bengali are machine translated and labelled as such.
+- The public web demo never sends to a phone.
 
 A full decision log lives in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ---
 
-## AI tools used
+## Privacy
 
-- Claude Code (Anthropic) for research, planning and code assistance.
-
-_Updated as the build continues._
+- A farmer joins only by contacting Paala first (a missed call or a WhatsApp message), which is their consent.
+- We store what alerts need: phone number (to call or message them), crop, stage, field location (from a PIN code, a district or a shared pin), language and alert time; and each alert and reply. Farmers on the phone line also get a random 6-digit Paala ID to quote at a KVK or shop.
+- "बंद" / "stop" pauses alerts on WhatsApp and Telegram; on the phone line, a farmer can ask us to stop (keypad option on the roadmap).
+- Numbers are never shared or used for anything but frost alerts. Logs never record phone numbers; credentials live in Secrets Manager.
 
 ---
 
-## Team
+## AI tools used
 
-_Names to be added._
+- **Claude Code (Anthropic)** helped with research (frost thresholds, IMD guidance, data sources), planning, code, tests and documentation. Design decisions, testing on real phones and every merge were ours; the decision log records why each choice was made.
+
+---
+
+## Team **Stoicy**
+
+- **Pushpam** ([@Kripu-star](https://github.com/Kripu-star)): idea and research (frost thresholds, IMD guidance, data sources), frost engine and backtest, alert messages, Polly and Translate, the AWS deployment (SAM, Lambda, EventBridge, DynamoDB, S3, Secrets Manager), the WhatsApp bot (360dialog) and the Telegram test line.
+- **Mayank** ([@Mayank9207](https://github.com/Mayank9207)): the web demo (React, the phone-call story), Twilio WhatsApp integration, phone-call alerts, and the missed-call sign-up with PIN lookup and Paala ID.
 
 ---
 
